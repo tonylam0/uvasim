@@ -60,17 +60,52 @@ export function buildGroundMap(data, terrain, renderer) {
 
   // Footprints: a dark halo works as cheap contact shadow / AO at wall bases in 3D,
   // and makes buildings readable on the minimap.
-  c.fillStyle = '#7d6a5c';
+  // Building outlines whose parts don't cover them all (terraces, porches): stone paving.
+  c.fillStyle = '#a9a294';
+  for (const b of data.outlines || []) { path(b.p, true); c.fill(); }
+  c.fillStyle = hex(PALETTE.footprint);
   c.strokeStyle = 'rgba(40, 30, 25, 0.35)';
   c.lineWidth = 2.2 * scale;
-  for (const b of data.buildings) { path(b.p, true); c.stroke(); c.fill(); }
+  for (const b of data.buildings) { if (b.t === 'roof' || b.m > 0) continue; path(b.p, true); c.stroke(); c.fill(); }
+
+  // Surface mask for detail shaders and grass placement: R = lawn, G = brick walk, B = asphalt.
+  const mask = document.createElement('canvas');
+  mask.width = canvas.width;
+  mask.height = canvas.height;
+  const mc = mask.getContext('2d');
+  const mpath = (p, close) => {
+    mc.beginPath();
+    for (let i = 0; i < p.length; i += 2) {
+      const x = (p[i] - ox) * scale, y = (p[i + 1] - oz) * scale;
+      i ? mc.lineTo(x, y) : mc.moveTo(x, y);
+    }
+    if (close) mc.closePath();
+  };
+  mc.fillStyle = '#ff0000';
+  mc.fillRect(0, 0, mask.width, mask.height);
+  for (const a of data.areas) {
+    if (a.k !== 'parking' && a.k !== 'water') continue;
+    mc.fillStyle = a.k === 'parking' ? '#0000ff' : '#000000';
+    mpath(a.p, true);
+    mc.fill();
+  }
+  mc.lineCap = mc.lineJoin = 'round';
+  mc.strokeStyle = '#0000ff';
+  for (const r of data.roads) { mc.lineWidth = (r.w + 1) * scale; mpath(r.p); mc.stroke(); }
+  mc.strokeStyle = '#00ff00';
+  for (const r of data.paths) { mc.lineWidth = Math.max(r.w * scale, 1.5); mpath(r.p); mc.stroke(); }
+  mc.fillStyle = '#000000';
+  for (const b of data.buildings) { if (b.t === 'roof' || b.m > 0) continue; mpath(b.p, true); mc.fill(); }
+  const maskTexture = new THREE.CanvasTexture(mask);
+  maskTexture.generateMipmaps = true;
+  maskTexture.minFilter = THREE.LinearMipmapLinearFilter;
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
   texture.generateMipmaps = true;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
-  return { canvas, texture, ox, oz, widthM, heightM, scale };
+  return { canvas, texture, maskTexture, ox, oz, widthM, heightM, scale };
 }
 
 function makeNoisePattern(ctx) {

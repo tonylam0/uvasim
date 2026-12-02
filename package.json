@@ -8,14 +8,18 @@
     "preview": "vite preview",
     "fetch-osm": "node scripts/fetch-osm.mjs",
     "fetch-terrain": "node scripts/fetch-terrain.mjs",
-    "fetch-heights": "node scripts/fetch-heights.mjs"
+    "fetch-heights": "node scripts/fetch-heights.mjs",
+    "fetch-canopy": "node scripts/fetch-canopy.mjs"
   },
   "license": "ISC",
   "dependencies": {
+    "n8ao": "^2.1.0",
+    "postprocessing": "^6.39.6",
     "three": "^0.187.0"
   },
   "devDependencies": {
     "geotiff": "^3.0.5",
+    "jpeg-js": "^0.4.4",
     "vite": "^8.4.1"
   },
   "type": "module"

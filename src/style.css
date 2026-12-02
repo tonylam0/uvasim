@@ -79,3 +79,5 @@ html, body { height: 100%; overflow: hidden; background: #0b1430; font-family: v
   animation: spin 0.9s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+body.shot #hud, body.shot #overlay { display: none !important; }

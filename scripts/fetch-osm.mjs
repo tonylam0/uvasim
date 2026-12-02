@@ -4,6 +4,7 @@
 import { writeFile, mkdir } from 'node:fs/promises';
 import { ORIGIN, project } from '../src/geo.js';
 import { applyHeights } from './heights.mjs';
+import { applyCanopy } from './canopy.mjs';
 
 // south, west, north, east: covers the Lawn, the Rotunda, the Corner and nearby grounds.
 const BBOX = [38.0265, -78.5165, 38.0425, -78.4925];
@@ -20,6 +21,7 @@ const QUERY = `
   way["natural"~"water|wood|scrub"](${BBOX});
   way["amenity"="parking"](${BBOX});
   way["place"](${BBOX});
+  way["barrier"="wall"](${BBOX});
   node["natural"="tree"](${BBOX});
 );
 out geom;
@@ -80,16 +82,31 @@ function openRing(pts) {
   return pts;
 }
 
-// Returns [height m, source]. Source lets fetch-heights.mjs replace only guesses.
-function height(t) {
-  const h = parseFloat(t.height);
-  if (!isNaN(h)) return [h, 'osm'];
-  const lv = parseFloat(t['building:levels']);
-  if (!isNaN(lv)) return [lv * 3.6 + 1, 'levels'];
-  if (['garage', 'shed', 'roof', 'kiosk', 'hut'].includes(t.building)) return [4, 'default'];
-  if (t.building === 'house' || t.building === 'residential') return [8, 'default'];
-  return [11, 'default'];
+// Simple 3D Buildings (https://wiki.openstreetmap.org/wiki/Simple_3D_Buildings).
+// UVA is mapped with building:parts, roof shapes, roof colours and min levels, so
+// we keep those. Heights: `h` = wall height to the eaves, `rh` = roof height (null
+// = let the client derive it from the footprint), `m` = min height (floating parts).
+const LEVEL = 3.3; // m per storey; Jefferson's buildings have tall ceilings
+const num = (v) => { const n = parseFloat(v); return isNaN(n) ? null : n; };
+
+// Returns {h, rh, m, hs}. hs (height source) lets fetch-heights.mjs replace only guesses.
+function heights(t) {
+  const shape = t['roof:shape'];
+  const pitched = shape && shape !== 'flat';
+  let rh = num(t['roof:height']);
+  if (rh == null && t['roof:levels'] != null && pitched) rh = num(t['roof:levels']) * 2.6;
+  const m = num(t.min_height) ?? (t['building:min_level'] != null ? num(t['building:min_level']) * LEVEL : 0);
+  const H = num(t.height);
+  if (H != null) return { h: Math.max(H - (rh ?? 0) - m, 0.5) + m, rh, m, hs: 'osm' };
+  const lv = num(t['building:levels']);
+  if (lv != null) return { h: lv * LEVEL + (t['building:part'] ? 0 : 0.6), rh, m, hs: 'levels' };
+  if (t.building === 'roof') return { h: 3.6, rh, m, hs: 'levels' };
+  if (['garage', 'shed', 'kiosk', 'hut'].includes(t.building)) return { h: 3.5, rh, m, hs: 'default' };
+  if (t.building === 'house' || t.building === 'residential') return { h: 7, rh, m, hs: 'default' };
+  return { h: 11, rh, m, hs: 'default' };
 }
+
+const colour = (v) => (v && /^#?[0-9a-f]{6}$/i.test(v) ? (v[0] === '#' ? v : '#' + v).toLowerCase() : v || undefined);
 
 function areaKind(t) {
   if (t.natural === 'water' || t.leisure === 'swimming_pool') return 'water';
@@ -108,7 +125,7 @@ const ROAD_W = {
 const PATH_TYPES = new Set(['footway', 'path', 'steps', 'cycleway', 'bridleway', 'pedestrian', 'corridor']);
 
 function bake(osm) {
-  const buildings = [], roads = [], paths = [], areas = [], trees = [];
+  const buildings = [], roads = [], paths = [], areas = [], trees = [], walls = [];
   for (const el of osm.elements) {
     const t = el.tags || {};
     if (el.type === 'node') {
@@ -124,18 +141,32 @@ function bake(osm) {
       rings = el.members.filter((m) => m.role === 'outer' && m.geometry).map((m) => toPts(m.geometry));
 
     if (t.building || t['building:part']) {
-      if (t.location === 'underground' || t.building === 'no') continue;
-      const [h, hs] = height(t);
+      if (t.location === 'underground' || t.building === 'no' || t['building:part'] === 'no') continue;
+      if (t.layer && parseFloat(t.layer) < 0) continue;
+      const { h, rh, m, hs } = heights(t);
       const id = (el.type === 'way' ? 'w' : 'r') + el.id;
-      const minH = parseFloat(t.min_height) || 0;
       for (const ring of rings) {
         const r = openRing(ring);
         if (r.length < 6) continue;
         const b = { p: r, h: r1(h), hs, id };
-        if (minH) b.m = minH;
+        if (rh != null) b.rh = r1(rh);
+        if (m) b.m = r1(m);
         if (t.name) b.n = t.name;
+        if (t['building:part']) b.part = 1;
+        if (t.building === 'roof' || t['building:part'] === 'roof') b.t = 'roof';
+        const rs = t['roof:shape'];
+        if (rs) b.rs = rs;
+        if (t['roof:orientation']) b.ro = t['roof:orientation'];
+        const rc = colour(t['roof:colour']), bc = colour(t['building:colour']);
+        if (rc) b.rc = rc;
+        if (bc) b.bc = bc;
+        const mat = t['building:material'] || t['building:facade:material'];
+        if (mat) b.mat = mat;
+        if (t.amenity === 'place_of_worship') b.church = 1;
         buildings.push(b);
       }
+    } else if (t.barrier === 'wall' && el.type === 'way' && rings[0]) {
+      walls.push({ p: rings[0], h: num(t.height) ?? 1.8, mat: t.material || 'brick' });
     } else if (t.highway && el.type === 'way') {
       if (t.tunnel === 'yes' || t.area === 'yes') continue;
       const w = ROAD_W[t.highway];
@@ -153,17 +184,49 @@ function bake(osm) {
       }
     }
   }
-  return { origin: ORIGIN, bbox: BBOX, buildings, roads, paths, areas, trees };
+  return { origin: ORIGIN, bbox: BBOX, ...dropOutlinesWithParts(buildings), roads, paths, areas, trees, walls };
+}
+
+// S3DB rule: when building:parts exist inside an outline, the parts are the 3D model
+// and the outline is not drawn. The outline is kept (as `outlines`) for names,
+// the minimap and landmarks.
+function centroid(p) {
+  let x = 0, z = 0;
+  for (let i = 0; i < p.length; i += 2) { x += p[i]; z += p[i + 1]; }
+  return [x / (p.length / 2), z / (p.length / 2)];
+}
+function inRing(x, z, p) {
+  let inside = false;
+  for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+    const xi = p[i], zi = p[i + 1], xj = p[j], zj = p[j + 1];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function dropOutlinesWithParts(all) {
+  const parts = all.filter((b) => b.part).map((b) => centroid(b.p));
+  const buildings = [], outlines = [];
+  for (const b of all) {
+    if (!b.part && parts.some(([x, z]) => inRing(x, z, b.p))) {
+      outlines.push({ p: b.p, n: b.n, h: b.h });
+      continue;
+    }
+    buildings.push(b);
+  }
+  return { buildings, outlines };
 }
 
 const osm = await fetchOverpass();
 const world = bake(osm);
 const applied = applyHeights(world);
 if (applied != null) console.log(`Applied ${applied} Overture heights from data/overture-heights.json`);
+const crowns = applyCanopy(world);
+if (crowns != null) console.log(`Merged ${crowns} tree crowns from data/canopy-trees.json`);
 await mkdir(new URL('../public/data/', import.meta.url), { recursive: true });
 const out = new URL('../public/data/uva-world.json', import.meta.url);
 await writeFile(out, JSON.stringify(world));
 console.log(
-  `Baked ${world.buildings.length} buildings, ${world.roads.length} roads, ${world.paths.length} paths, ` +
+  `Baked ${world.buildings.length} buildings/parts (${world.outlines.length} outlines replaced by parts), ` +
+    `${world.walls.length} walls, ${world.roads.length} roads, ${world.paths.length} paths, ` +
     `${world.areas.length} areas, ${world.trees.length / 2} trees -> public/data/uva-world.json`,
 );

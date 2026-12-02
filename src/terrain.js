@@ -3,6 +3,7 @@
 // heightAt() interpolates over the SAME triangles the GPU draws, so feet, trees
 // and building bases sit exactly on the visible surface.
 import * as THREE from 'three';
+import { patchTerrainMaterial } from './materials.js';
 
 const STRIDE = 2; // render every 2nd sample (3 m data -> 6 m mesh)
 const CHUNK_CELLS = 48; // cells per chunk side -> ~290 m chunks, frustum-culled
@@ -72,7 +73,8 @@ export class Terrain {
         normals[i + 2] = nz * inv;
       }
 
-    const mat = new THREE.MeshLambertMaterial({ map: groundMap.texture });
+    const mat = new THREE.MeshStandardMaterial({ map: groundMap.texture, roughness: 0.95, metalness: 0 });
+    if (groundMap.maskTexture) patchTerrainMaterial(mat, groundMap.maskTexture);
     const meshes = [];
     for (let r0 = 0; r0 < this.rows - 1; r0 += CHUNK_CELLS)
       for (let c0 = 0; c0 < W - 1; c0 += CHUNK_CELLS) {

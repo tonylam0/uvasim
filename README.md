@@ -12,7 +12,7 @@ npm run fetch-heights  # Overture building heights -> data/overture-heights.json
 npm run dev         # http://localhost:5173
 ```
 
-URL flags: `?debug` shows the perf HUD. `?t=18.5` forces the time of day for testing lighting.
+URL flags: `?debug` shows the perf HUD. `?t=18.5` forces the time of day for testing lighting. `?wx=clear|cloudy|rain|storm|snow|fog` forces the weather. `?god` starts in god's-eye view.
 
 ## Controls
 | Key | Action |
@@ -58,8 +58,14 @@ URL flags: `?debug` shows the perf HUD. `?t=18.5` forces the time of day for tes
 2. ✅ Terrain from USGS 3DEP LiDAR
 2b. ✅ Building heights. Priority order: OSM `height` tag, then OSM `building:levels`, then Overture (Microsoft ML Buildings), then the default guess.
 2c. More accurate heights from the USGS lidar point cloud (roof height minus ground). ML heights under-estimate tall buildings.
-3. Live layer: Open-Meteo weather, satellites (CelesTrak + satellite.js), aircraft (adsb.lol), a "god's eye" zoom-out mode
+3. ✅ Live layer (`src/live/`):
+   - Weather from Open-Meteo, polled every 10 min. It drives the clouds (fbm in the sky shader, drifting with the real wind), dims the sun and shadows, and controls fog. Rain and snow come from one GPU-animated line buffer. Thunderstorms add lightning.
+   - Satellites from CelesTrak's visual group (TLEs cached 6 h), propagated by SGP4 once a second and interpolated each frame. One is drawn only when it is above the horizon and sunlit while the local sky is dark, which is when you could see it.
+   - Aircraft from adsb.lol within 30 nm, polled every 5 s and dead-reckoned between fixes. Each is drawn along its true direction, pulled in to 1.2 km and scaled down by the same factor, so its position in the sky stays exact. Red beacons blink.
+   - **G** turns on god's-eye view: every satellite and plane above the horizon, with labels.
+   - adsb.lol sends no CORS headers, so `vite.config.js` proxies `/api/adsb`. A static deploy needs its own proxy plus `VITE_ADSB_URL`.
+3b. A god's-eye zoom-out (orbit camera) and sensor shaders (NVG, FLIR)
 4. Hand-modelled or scanned landmarks (Rotunda, pavilions, Old Cabell), stylised in Blender, loaded as Meshopt glTF
 5. Multiplayer (WebSocket / Colyseus), campus chat, bikes
 
-Map data © OpenStreetMap contributors (ODbL). Elevation: USGS 3D Elevation Program (public domain).
+Map data © OpenStreetMap contributors (ODbL). Elevation: USGS 3D Elevation Program (public domain). Weather: Open-Meteo (CC BY 4.0). Orbital elements: CelesTrak. Aircraft: adsb.lol (ODbL).
