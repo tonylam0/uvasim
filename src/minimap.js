@@ -1,9 +1,9 @@
-// Circular minimap. The whole map is pre-rendered ONCE to an offscreen canvas;
-// each frame we only blit a rotated window of it (one drawImage call).
-const PX_PER_M = 1.6;
+// Circular minimap. Reuses the painted ground map canvas (see groundmap.js), so
+// there is no second map to render: each frame is one rotated, scaled drawImage.
+const VIEW_RADIUS_M = 70;
 
 export class Minimap {
-  constructor(canvas, data, bounds) {
+  constructor(canvas, groundMap) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.northUp = false;
@@ -11,39 +11,8 @@ export class Minimap {
     const size = canvas.clientWidth || 176;
     canvas.width = canvas.height = Math.round(size * this.dpr);
     this.size = size;
-
-    const pad = 200;
-    this.ox = bounds.minX - pad;
-    this.oz = bounds.minZ - pad;
-    const w = Math.ceil((bounds.maxX - bounds.minX + pad * 2) * PX_PER_M);
-    const h = Math.ceil((bounds.maxZ - bounds.minZ + pad * 2) * PX_PER_M);
-    const off = document.createElement('canvas');
-    off.width = Math.min(w, 8192);
-    off.height = Math.min(h, 8192);
-    const c = off.getContext('2d');
-    c.fillStyle = '#b7c99a';
-    c.fillRect(0, 0, off.width, off.height);
-
-    const path = (p, close) => {
-      c.beginPath();
-      for (let i = 0; i < p.length; i += 2) {
-        const x = (p[i] - this.ox) * PX_PER_M, y = (p[i + 1] - this.oz) * PX_PER_M;
-        i ? c.lineTo(x, y) : c.moveTo(x, y);
-      }
-      if (close) c.closePath();
-    };
-    const areaFill = { grass: '#9fbf7a', wood: '#86ab66', pitch: '#8fb86b', parking: '#c9c6bd', water: '#86b4d8' };
-    for (const a of data.areas) { c.fillStyle = areaFill[a.k] || '#9fbf7a'; path(a.p, true); c.fill(); }
-    c.lineCap = c.lineJoin = 'round';
-    c.strokeStyle = '#ffffff';
-    for (const r of data.roads) { c.lineWidth = r.w * PX_PER_M; path(r.p, false); c.stroke(); }
-    c.strokeStyle = '#e8d5bf';
-    for (const r of data.paths) { c.lineWidth = r.w * PX_PER_M; path(r.p, false); c.stroke(); }
-    c.fillStyle = '#d58c74';
-    c.strokeStyle = '#a65f4a';
-    c.lineWidth = 1;
-    for (const b of data.buildings) { path(b.p, true); c.fill(); c.stroke(); }
-    this.map = off;
+    this.gm = groundMap;
+    this.zoom = size / 2 / VIEW_RADIUS_M / groundMap.scale; // screen px per map px
   }
 
   draw(px, pz, camYaw, facing) {
@@ -57,7 +26,10 @@ export class Minimap {
     ctx.clip();
     ctx.translate(size / 2, size / 2);
     ctx.rotate(rot);
-    ctx.drawImage(this.map, -(px - this.ox) * PX_PER_M, -(pz - this.oz) * PX_PER_M);
+    ctx.scale(this.zoom, this.zoom);
+    const g = this.gm;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(g.canvas, -(px - g.ox) * g.scale, -(pz - g.oz) * g.scale);
     ctx.restore();
 
     // player arrow (points along facing, relative to map rotation)

@@ -3,6 +3,7 @@
 // Usage: npm run fetch-osm
 import { writeFile, mkdir } from 'node:fs/promises';
 import { ORIGIN, project } from '../src/geo.js';
+import { applyHeights } from './heights.mjs';
 
 // south, west, north, east: covers the Lawn, the Rotunda, the Corner and nearby grounds.
 const BBOX = [38.0265, -78.5165, 38.0425, -78.4925];
@@ -79,14 +80,15 @@ function openRing(pts) {
   return pts;
 }
 
+// Returns [height m, source]. Source lets fetch-heights.mjs replace only guesses.
 function height(t) {
   const h = parseFloat(t.height);
-  if (!isNaN(h)) return h;
+  if (!isNaN(h)) return [h, 'osm'];
   const lv = parseFloat(t['building:levels']);
-  if (!isNaN(lv)) return lv * 3.6 + 1;
-  if (['garage', 'shed', 'roof', 'kiosk', 'hut'].includes(t.building)) return 4;
-  if (t.building === 'house' || t.building === 'residential') return 8;
-  return 11;
+  if (!isNaN(lv)) return [lv * 3.6 + 1, 'levels'];
+  if (['garage', 'shed', 'roof', 'kiosk', 'hut'].includes(t.building)) return [4, 'default'];
+  if (t.building === 'house' || t.building === 'residential') return [8, 'default'];
+  return [11, 'default'];
 }
 
 function areaKind(t) {
@@ -123,12 +125,13 @@ function bake(osm) {
 
     if (t.building || t['building:part']) {
       if (t.location === 'underground' || t.building === 'no') continue;
-      const h = height(t);
+      const [h, hs] = height(t);
+      const id = (el.type === 'way' ? 'w' : 'r') + el.id;
       const minH = parseFloat(t.min_height) || 0;
       for (const ring of rings) {
         const r = openRing(ring);
         if (r.length < 6) continue;
-        const b = { p: r, h: r1(h) };
+        const b = { p: r, h: r1(h), hs, id };
         if (minH) b.m = minH;
         if (t.name) b.n = t.name;
         buildings.push(b);
@@ -155,6 +158,8 @@ function bake(osm) {
 
 const osm = await fetchOverpass();
 const world = bake(osm);
+const applied = applyHeights(world);
+if (applied != null) console.log(`Applied ${applied} Overture heights from data/overture-heights.json`);
 await mkdir(new URL('../public/data/', import.meta.url), { recursive: true });
 const out = new URL('../public/data/uva-world.json', import.meta.url);
 await writeFile(out, JSON.stringify(world));

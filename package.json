@@ -6,13 +6,16 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "fetch-osm": "node scripts/fetch-osm.mjs"
+    "fetch-osm": "node scripts/fetch-osm.mjs",
+    "fetch-terrain": "node scripts/fetch-terrain.mjs",
+    "fetch-heights": "node scripts/fetch-heights.mjs"
   },
   "license": "ISC",
   "dependencies": {
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "geotiff": "^3.0.5",
     "vite": "^8.4.1"
   },
   "type": "module"

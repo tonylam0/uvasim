@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import './style.css';
 import { buildWorld, pointInRing } from './world.js';
+import { Terrain } from './terrain.js';
+import { buildGroundMap } from './groundmap.js';
 import { Collider } from './collision.js';
 import { Player } from './player.js';
 import { Minimap } from './minimap.js';
@@ -43,22 +45,25 @@ sun.shadow.normalBias = 0.6;
 
 // ---------------- load world ----------------
 const setStatus = (t) => ($('loading-status').textContent = t);
-let data;
+let data, terrain;
 try {
   setStatus('Downloading Grounds…');
-  const res = await fetch('/data/uva-world.json');
-  if (!res.ok) throw new Error();
-  data = await res.json();
+  // Both files are fetched in parallel (index.html also preloads them).
+  const [w, t] = await Promise.all([fetch('/data/uva-world.json'), fetch('/data/uva-terrain.bin')]);
+  if (!w.ok || !t.ok) throw new Error();
+  [data, terrain] = await Promise.all([w.json(), t.arrayBuffer().then((b) => new Terrain(b))]);
 } catch {
-  setStatus('No map data. Run `npm run fetch-osm` then reload.');
-  throw new Error('missing public/data/uva-world.json');
+  setStatus('Missing map data. Run `npm run fetch-osm && npm run fetch-terrain`, then reload.');
+  throw new Error('missing public/data files');
 }
 setStatus('Raising buildings…');
 await new Promise((r) => setTimeout(r, 0)); // let the status paint
-const world = buildWorld(data, scene);
+const groundMap = buildGroundMap(data, terrain, renderer);
+const terrainChunks = terrain.build(scene, groundMap);
+const world = buildWorld(data, scene, terrain);
 const collider = new Collider(world.colliders);
-const player = new Player(scene, collider);
-const minimap = new Minimap($('minimap'), data, world.bounds);
+const player = new Player(scene, collider, terrain);
+const minimap = new Minimap($('minimap'), groundMap);
 
 // Spawn on the Lawn between Pavilions VII and VIII, facing the Rotunda.
 const lm = (n) => world.landmarks.find((l) => l.name === n);
@@ -142,11 +147,12 @@ function updateCamera(dt) {
   let allowed = camDist;
   for (let d = 0.6; d <= camDist; d += 0.35) {
     const x = camTarget.x + ox * d + sx, y = camTarget.y + oy * d, z = camTarget.z + oz * d + sz;
-    if (y < 0.3 || collider.blocked(x, z, y)) { allowed = Math.max(0.6, d - 0.4); break; }
+    if (y < terrain.heightAt(x, z) + 0.3 || collider.blocked(x, z, y)) { allowed = Math.max(0.6, d - 0.4); break; }
   }
   // pull in fast, ease back out slowly
   armLen += (allowed - armLen) * (1 - Math.exp(-(allowed < armLen ? 30 : 4) * dt));
-  desired.set(camTarget.x + ox * armLen + sx, Math.max(camTarget.y + oy * armLen, 0.4), camTarget.z + oz * armLen + sz);
+  desired.set(camTarget.x + ox * armLen + sx, camTarget.y + oy * armLen, camTarget.z + oz * armLen + sz);
+  desired.y = Math.max(desired.y, terrain.heightAt(desired.x, desired.z) + 0.4);
   camPos.copy(desired);
   camera.position.copy(camPos);
   camera.lookAt(camTarget.x + sx, camTarget.y, camTarget.z + sz);
@@ -225,8 +231,8 @@ renderer.setAnimationLoop(() => {
   lightDir.normalize();
   const texel = (SHADOW_HALF * 2) / sun.shadow.mapSize.x;
   const fx = Math.round(player.pos.x / texel) * texel, fz = Math.round(player.pos.z / texel) * texel;
-  sun.target.position.set(fx, 0, fz);
-  sun.position.set(fx + lightDir.x * 150, lightDir.y * 150, fz + lightDir.z * 150);
+  sun.target.position.set(fx, player.pos.y, fz);
+  sun.position.set(fx + lightDir.x * 150, player.pos.y + lightDir.y * 150, fz + lightDir.z * 150);
 
   minimap.draw(player.pos.x, player.pos.z, camYaw, player.facing);
   renderer.render(scene, camera);
@@ -235,4 +241,4 @@ renderer.setAnimationLoop(() => {
 });
 
 if (params.has('debug')) $('fps').classList.add('show');
-console.info(`[uvasim] ${data.buildings.length} buildings, ${world.treeCount} trees, ${world.drawables} static draw groups`);
+console.info(`[uvasim] ${data.buildings.length} buildings, ${world.treeCount} trees, ${world.drawables} building/tree groups, ${terrainChunks} terrain chunks, terrain ${terrain.cols}x${terrain.rows}`);

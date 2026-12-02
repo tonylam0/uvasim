@@ -28,8 +28,9 @@ function box(w, h, d, color, pivotTop = false) {
 }
 
 export class Player {
-  constructor(scene, collider) {
+  constructor(scene, collider, terrain) {
     this.collider = collider;
+    this.terrain = terrain;
     this.pos = new THREE.Vector3();
     this.vel = new THREE.Vector3();
     this.facing = 0;
@@ -81,6 +82,7 @@ export class Player {
   spawn(x, z, facing = 0) {
     this.pos.set(x, 0, z);
     this.collider.resolve(this.pos, TUNE.radius);
+    this.pos.y = this.floor = this.terrain.heightAt(this.pos.x, this.pos.z);
     this.facing = facing;
   }
 
@@ -117,7 +119,12 @@ export class Player {
     this.pos.z += this.vel.z * dt;
     this.collider.resolve(this.pos, TUNE.radius, this.pos.y);
     this.pos.y += this.vel.y * dt;
-    this.floor = this.collider.floorAt(this.pos.x, this.pos.z, Math.max(this.pos.y, this.floor));
+    const ground = this.terrain.heightAt(this.pos.x, this.pos.z);
+    const roof = this.collider.floorAt(this.pos.x, this.pos.z, Math.max(this.pos.y, this.floor));
+    const wasGrounded = this.grounded;
+    this.floor = Math.max(ground, roof);
+    // Stick to the ground when walking downhill instead of hopping off every slope.
+    if (wasGrounded && this.vel.y <= 0 && this.pos.y - this.floor < 0.6) this.pos.y = this.floor;
     if (this.pos.y <= this.floor) {
       this.pos.y = this.floor;
       this.vel.y = 0;

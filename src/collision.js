@@ -78,9 +78,9 @@ export class Collider {
     return this._each(x, z, 0, (c) => y < c.h && pointInRing(x, z, c.p));
   }
 
-  /** Roof height under (x,z) or 0. Lets players stand on roofs they jump onto. */
+  /** Highest roof under (x,z) that is at or below maxY, or -Infinity. Lets players stand on roofs. */
   floorAt(x, z, maxY) {
-    let floor = 0;
+    let floor = -Infinity;
     this._each(x, z, 0, (c) => {
       if (c.h <= maxY + 0.05 && c.h > floor && pointInRing(x, z, c.p)) floor = c.h;
     });

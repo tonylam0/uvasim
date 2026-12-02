@@ -30,18 +30,8 @@ export const PALETTE = {
   crowns: [0x4f7f3a, 0x5b8c3f, 0x46733a, 0x6a9646, 0x3f6b35],
 };
 
-const AREA_STYLE = {
-  grass: { color: PALETTE.grass, y: 0.03 },
-  wood: { color: PALETTE.wood, y: 0.04 },
-  pitch: { color: PALETTE.pitch, y: 0.05 },
-  parking: { color: PALETTE.parking, y: 0.06 },
-  water: { color: PALETTE.water, y: 0.07 },
-};
-const ROAD_Y = 0.1;
-
 // OSM heights are often missing; fix the ones players will notice (metres to eaves).
 const HEIGHT_OVERRIDES = { 'The Rotunda': 15 };
-const PATH_Y = 0.13;
 
 // ---------- small deterministic RNG so the world looks the same every load ----------
 function mulberry32(seed) {
@@ -111,23 +101,32 @@ function flatColored(geo, hex) {
   return paint(geo, (out) => out.copy(c));
 }
 
-// Extruded footprint with a darker plinth, a light cornice band under the roof and a grey roof.
-function buildingGeometry(b, rand) {
+// Extruded footprint seated on the terrain: walls start just below the lowest
+// ground point under the footprint, so hillside buildings never float.
+function buildingGeometry(b, rand, terrain) {
   const isRotunda = b.n === 'The Rotunda';
   const stoneish = rand() < 0.18 && !isRotunda;
   const wall = new THREE.Color(isRotunda ? 0xb0573f : pick(stoneish ? PALETTE.stone : PALETTE.bricks, rand()));
   const roof = new THREE.Color(pick(PALETTE.roof, rand()));
-  const base = b.m || 0;
-  const h = Math.max((HEIGHT_OVERRIDES[b.n] ?? b.h) - base, 2.5);
 
-  let geo = new THREE.ExtrudeGeometry(shapeFromRing(b.p), { depth: h, bevelEnabled: false, curveSegments: 1 });
+  let gMin = Infinity, gMax = -Infinity;
+  for (let i = 0; i < b.p.length; i += 2) {
+    const g = terrain.heightAt(b.p[i], b.p[i + 1]);
+    if (g < gMin) gMin = g;
+    if (g > gMax) gMax = g;
+  }
+  const h = Math.max(HEIGHT_OVERRIDES[b.n] ?? b.h, 2.5);
+  const base = b.m ? gMin + b.m : gMin - 1; // sink 1 m so slopes never show a gap
+  const top = gMax + h;
+  const depth = Math.max(top - base, 1);
+
+  let geo = new THREE.ExtrudeGeometry(shapeFromRing(b.p), { depth, bevelEnabled: false, curveSegments: 1 });
   geo.rotateX(-Math.PI / 2);
   geo.translate(0, base, 0);
-  const top = base + h;
   // Walls only have verts at top/bottom, so colour by face normal (no gradients).
   geo = paint(geo, (out, _y, ny) => out.copy(ny > 0.5 ? roof : wall));
-  // White cornice band under the roof: a thin, slightly oversized slab (classic UVA trim).
   const parts = [geo];
+  // White cornice band under the roof: a thin, slightly oversized slab (classic UVA trim).
   if (h > 5) {
     const band = new THREE.ExtrudeGeometry(shapeFromRing(b.p), { depth: 0.7, bevelEnabled: false, curveSegments: 1 });
     band.rotateX(-Math.PI / 2);
@@ -144,32 +143,7 @@ function buildingGeometry(b, rand) {
     dome.translate((bb.minX + bb.maxX) / 2, top, (bb.minZ + bb.maxZ) / 2);
     parts.push(flatColored(dome, PALETTE.rotundaDome));
   }
-  return parts;
-}
-
-function ribbon(p, w, y) {
-  const pos = [];
-  const hw = w / 2;
-  for (let i = 0; i + 3 < p.length; i += 2) {
-    let ax = p[i], az = p[i + 1], bx = p[i + 2], bz = p[i + 3];
-    const dx = bx - ax, dz = bz - az;
-    const L = Math.hypot(dx, dz);
-    if (L < 0.05) continue;
-    const ux = dx / L, uz = dz / L;
-    // extend each segment by half-width so consecutive segments overlap at joints
-    ax -= ux * hw; az -= uz * hw; bx += ux * hw; bz += uz * hw;
-    const nx = -uz * hw, nz = ux * hw;
-    const a1x = ax + nx, a1z = az + nz, a2x = ax - nx, a2z = az - nz;
-    const b1x = bx + nx, b1z = bz + nz, b2x = bx - nx, b2z = bz - nz;
-    pos.push(a1x, y, a1z, b1x, y, b1z, a2x, y, a2z, a2x, y, a2z, b1x, y, b1z, b2x, y, b2z);
-  }
-  if (!pos.length) return null;
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  const n = new Float32Array(pos.length);
-  for (let i = 1; i < n.length; i += 3) n[i] = 1;
-  g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
-  return g;
+  return { parts, top };
 }
 
 // ---------- chunk bucketing ----------
@@ -182,19 +156,16 @@ class Buckets {
     if (!arr) this.map.set(k, (arr = []));
     arr.push(geo);
   }
-  *entries() {
-    for (const [k, geos] of this.map) yield [k.split('|')[0], geos];
-  }
+  values() { return this.map.values(); }
 }
 
-export function buildWorld(data, scene) {
+/**
+ * Builds buildings + trees. Ground, roads, walks and lawns are painted into the
+ * terrain texture instead (see groundmap.js / terrain.js).
+ */
+export function buildWorld(data, scene, terrain) {
   const rand = mulberry32(1819); // founded 1819
   const buckets = new Buckets();
-
-  const bb = ringBBox([
-    ...data.buildings.flatMap((b) => [b.p[0], b.p[1]]),
-    ...data.roads.flatMap((r) => [r.p[0], r.p[1]]),
-  ]);
 
   // ---- buildings ----
   const colliders = [];
@@ -202,82 +173,44 @@ export function buildWorld(data, scene) {
   for (const b of data.buildings) {
     const box = ringBBox(b.p);
     const cx = (box.minX + box.maxX) / 2, cz = (box.minZ + box.maxZ) / 2;
+    let built;
     try {
-      for (const g of buildingGeometry(b, rand)) buckets.add('building', cx, cz, g);
+      built = buildingGeometry(b, rand, terrain);
     } catch {
       continue; // degenerate footprint
     }
-    if (!b.m) colliders.push({ p: b.p, h: HEIGHT_OVERRIDES[b.n] ?? b.h, ...box });
+    for (const g of built.parts) buckets.add('building', cx, cz, g);
+    // collider height is ABSOLUTE (roof y), so it works on hills
+    if (!b.m) colliders.push({ p: b.p, h: built.top, ...box });
     if (b.n) landmarks.push({ name: b.n, x: cx, z: cz, ring: b.p, kind: 'building' });
   }
-
-  // ---- areas ----
   for (const a of data.areas) {
-    const style = AREA_STYLE[a.k];
-    if (!style) continue;
+    if (!a.n) continue;
     const box = ringBBox(a.p);
-    try {
-      const g = new THREE.ShapeGeometry(shapeFromRing(a.p), 1);
-      g.rotateX(-Math.PI / 2);
-      g.translate(0, style.y, 0);
-      buckets.add('ground', (box.minX + box.maxX) / 2, (box.minZ + box.maxZ) / 2, flatColored(g, style.color));
-    } catch { /* skip */ }
-    if (a.n) landmarks.push({ name: a.n, x: (box.minX + box.maxX) / 2, z: (box.minZ + box.maxZ) / 2, ring: a.p, kind: 'area' });
+    landmarks.push({ name: a.n, x: (box.minX + box.maxX) / 2, z: (box.minZ + box.maxZ) / 2, ring: a.p, kind: 'area' });
   }
 
-  // ---- roads & paths ----
-  for (const r of data.roads) {
-    const edge = ribbon(r.p, r.w + 0.8, ROAD_Y - 0.01);
-    const g = ribbon(r.p, r.w, ROAD_Y);
-    if (!g) continue;
-    buckets.add('ground', r.p[0], r.p[1], flatColored(edge, PALETTE.roadEdge));
-    buckets.add('ground', r.p[0], r.p[1], flatColored(g, PALETTE.road));
-  }
-  for (const r of data.paths) {
-    const g = ribbon(r.p, r.w, PATH_Y);
-    if (g) buckets.add('ground', r.p[0], r.p[1], flatColored(g, PALETTE.path));
-  }
-
-  // ---- merge chunks ----
+  // ---- merge building chunks: one shared vertex-coloured material ----
   const buildingMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const groundMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   let drawables = 0;
-  for (const [kind, geos] of buckets.entries()) {
+  for (const geos of buckets.values()) {
     const merged = mergeGeometries(geos, false);
     for (const g of geos) g.dispose();
     if (!merged) continue;
     merged.computeBoundingSphere();
-    const mesh = new THREE.Mesh(merged, kind === 'building' ? buildingMat : groundMat);
+    const mesh = new THREE.Mesh(merged, buildingMat);
     mesh.matrixAutoUpdate = false;
-    if (kind === 'building') {
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-    } else {
-      mesh.receiveShadow = true;
-    }
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     scene.add(mesh);
     drawables++;
   }
-
-  // ---- base ground ----
-  const pad = 600;
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(bb.maxX - bb.minX + pad * 2, bb.maxZ - bb.minZ + pad * 2),
-    new THREE.MeshLambertMaterial({ color: PALETTE.ground }),
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.set((bb.minX + bb.maxX) / 2, 0, (bb.minZ + bb.maxZ) / 2);
-  ground.receiveShadow = true;
-  ground.matrixAutoUpdate = false;
-  ground.updateMatrix();
-  scene.add(ground);
 
   // ---- trees: mapped trees + scattered trees in green areas ----
   const collidesBuilding = makeBuildingTest(colliders);
   const treePts = [];
   for (let i = 0; i < data.trees.length; i += 2) treePts.push(data.trees[i], data.trees[i + 1]);
-  const roadLike = [...data.roads, ...data.paths];
-  const nearRoad = makeRibbonTest(roadLike);
+  const nearRoad = makeRibbonTest([...data.roads, ...data.paths]);
   for (const a of data.areas) {
     if (a.k !== 'grass' && a.k !== 'wood') continue;
     const area = ringArea(a.p);
@@ -292,9 +225,9 @@ export function buildWorld(data, scene) {
       i++;
     }
   }
-  drawables += buildTrees(scene, treePts, rand);
+  drawables += buildTrees(scene, treePts, rand, terrain);
 
-  return { colliders, landmarks, bounds: bb, drawables, treeCount: treePts.length / 2 };
+  return { colliders, landmarks, drawables, treeCount: treePts.length / 2 };
 }
 
 function makeBuildingTest(colliders) {
@@ -338,7 +271,7 @@ function makeRibbonTest(lines) {
   };
 }
 
-function buildTrees(scene, pts, rand) {
+function buildTrees(scene, pts, rand, terrain) {
   // Low-poly tree: tapered trunk + two stacked flat-shaded icosahedron crowns merged into one geometry.
   const trunkGeo = new THREE.CylinderGeometry(0.18, 0.3, 3.2, 5);
   trunkGeo.translate(0, 1.6, 0);
@@ -369,7 +302,7 @@ function buildTrees(scene, pts, rand) {
     const crowns = new THREE.InstancedMesh(crownGeo, crownMat, n);
     for (let i = 0; i < n; i++) {
       const sc = 0.75 + rand() * 0.7;
-      p.set(a[i * 2], 0, a[i * 2 + 1]);
+      p.set(a[i * 2], terrain.heightAt(a[i * 2], a[i * 2 + 1]) - 0.15, a[i * 2 + 1]);
       q.setFromAxisAngle(up, rand() * Math.PI * 2);
       s.set(sc, sc * (0.9 + rand() * 0.3), sc);
       m.compose(p, q, s);
