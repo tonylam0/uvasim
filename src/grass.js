@@ -5,7 +5,7 @@
 // fixed in the world while the patch follows you. Height comes from a float texture
 // of the terrain (manual bilinear), placement from the ground mask (lawns only),
 // and colour from the painted ground map under each blade, so blades blend into the
-// ground seamlessly. Built on MeshLambertMaterial: real sun, shadows and fog for free.
+// ground seamlessly. Built on MeshStandardMaterial: real sun, shadows and fog for free.
 import * as THREE from 'three';
 import { shared } from './materials.js';
 
@@ -52,7 +52,9 @@ export function buildGrass(scene, terrain, groundMap) {
     uGround: { value: new THREE.Vector4(groundMap.ox, groundMap.oz, groundMap.widthM, groundMap.heightM) },
   };
 
-  const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+  // Standard (not Lambert) so blades get the same stylised sun terminator as the ground
+  // they stand on; specular is removed below.
+  const mat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 1, metalness: 0 });
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
@@ -79,10 +81,10 @@ export function buildGrass(scene, terrain, groundMap) {
         float grass = texture2D(maskTex, guv).r;
         float fade = 1.0 - smoothstep(${RADIUS * 0.55}, ${RADIUS}.0, dist);
         float keep = step(seed.z, grass * 1.15 - 0.1) * fade;
-        float hgt = (0.11 + 0.16 * seed.w * seed.w) * keep;
+        float hgt = (0.16 + 0.24 * seed.w * seed.w) * keep;
         float ang = seed.z * 6.2832 * 7.0;
         vec2 dir = vec2(cos(ang), sin(ang));
-        float wid = 0.035 + 0.02 * seed.w;
+        float wid = 0.05 + 0.03 * seed.w;
         // wind: travelling gusts plus per-blade flutter
         float gust = sin(uTime * 1.6 - wp.x * 0.25 - wp.y * 0.18) * 0.5 + 0.5;
         float bend = (0.15 + 0.55 * gust * gust + 0.1 * sin(uTime * 4.0 + seed.z * 40.0)) * position.y * position.y;
@@ -91,12 +93,18 @@ export function buildGrass(scene, terrain, groundMap) {
         transformed.y += position.y * hgt;
         transformed.xz += vec2(0.8, 0.45) * bend * hgt;
         vec3 gc = texture2D(colTex, guv).rgb;
-        vGrass = gc * mix(0.62, 1.0, position.y) * (0.86 + 0.22 * seed.w) * vec3(0.97, 1.0, 0.92);`);
+        // base matches the painted ground (no dark specks); tips lighten to a sunlit
+        // yellow-green, and passing gusts sweep a sheen across the field
+        vec3 tip = mix(gc * 1.16, vec3(0.78, 0.86, 0.42), 0.28);
+        vGrass = mix(gc * 0.94, tip, position.y * position.y) * (0.94 + 0.12 * seed.w);
+        vGrass += vec3(0.07, 0.08, 0.03) * gust * gust * position.y;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vGrass;')
-      .replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( vGrass, 1.0 );');
+      .replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( vGrass, 1.0 );')
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); // both faces lit as the ground (world up)')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular = vec3(0.0); reflectedLight.indirectSpecular = vec3(0.0);');
   };
-  mat.customProgramCacheKey = () => 'uvasim-grass-v1';
+  mat.customProgramCacheKey = () => 'uvasim-grass-v4';
 
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;

@@ -12,23 +12,28 @@ import { project } from '../src/geo.js';
 
 const PAD = 0.0045; // ~400 m of extra terrain beyond the OSM area
 const BBOX = [38.0265 - PAD, -78.5165 - PAD, 38.0425 + PAD, -78.4925 + PAD]; // s, w, n, e
-const CELL = 3; // metres per sample
+const CELL = 2; // metres per sample (source is the 1 m lidar-derived 3DEP DEM)
 
 const sw = project(BBOX[0], BBOX[1]);
 const ne = project(BBOX[2], BBOX[3]);
 const widthM = ne.x - sw.x, heightM = sw.z - ne.z;
 const cols = Math.round(widthM / CELL), rows = Math.round(heightM / CELL);
 
+// Request in Web Mercator: pixels are square there, so the server returns exactly the
+// extent asked for (in EPSG:4326 it widens it to keep pixels square in degrees).
+const R = 6378137;
+const mx = (lon) => (lon * Math.PI / 180) * R;
+const my = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) * R;
 const url =
   'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?' +
   new URLSearchParams({
-    bbox: `${BBOX[1]},${BBOX[0]},${BBOX[3]},${BBOX[2]}`,
-    bboxSR: '4326',
-    imageSR: '4326',
+    bbox: `${mx(BBOX[1])},${my(BBOX[0])},${mx(BBOX[3])},${my(BBOX[2])}`,
+    bboxSR: '3857',
+    imageSR: '3857',
     size: `${cols},${rows}`,
     format: 'tiff',
     pixelType: 'F32',
-    interpolation: 'RSP_BilinearInterpolation',
+    interpolation: 'RSP_BilinearInterpolation', // averages the 1 m cells
     f: 'image',
   });
 
@@ -53,6 +58,13 @@ const tiff = await fromArrayBuffer(await download());
 const image = await tiff.getImage();
 const [raster] = await image.readRasters();
 if (image.getWidth() !== cols || image.getHeight() !== rows) throw new Error('unexpected raster size');
+// Georeference from the GeoTIFF itself, never from the request (trusting the request
+// once put the whole terrain ~38 m off north-south).
+const inv = (x, y) => [(Math.atan(Math.exp(y / R)) * 360) / Math.PI - 90, (x / R) * 180 / Math.PI]; // lat, lon
+const [bx0, by0, bx1, by1] = image.getBoundingBox(); // EPSG:3857 metres
+const [gs, gw] = inv(bx0, by0), [gn, ge] = inv(bx1, by1);
+const gSW = project(gs, gw), gNE = project(gn, ge);
+console.log(`  returned extent ${gs.toFixed(5)},${gw.toFixed(5)} .. ${gn.toFixed(5)},${ge.toFixed(5)} (requested ${BBOX.map((v) => v.toFixed(5)).join(',')})`);
 
 // Fill nodata holes with the mean of valid neighbours (rare; keeps the mesh sane).
 let min = Infinity, max = -Infinity;
@@ -63,8 +75,8 @@ const scale = 0.02; // 2 cm steps; 65535 * 0.02 = 1310 m range
 const data = new Uint16Array(cols * rows);
 for (let i = 0; i < raster.length; i++) data[i] = Math.round((raster[i] - min) / scale);
 
-const dx = widthM / cols, dz = heightM / rows;
-const header = new Float32Array([cols, rows, sw.x + dx / 2, ne.z + dz / 2, dx, dz, min, scale]);
+const dx = (gNE.x - gSW.x) / cols, dz = (gSW.z - gNE.z) / rows;
+const header = new Float32Array([cols, rows, gSW.x + dx / 2, gNE.z + dz / 2, dx, dz, min, scale]);
 const out = Buffer.concat([Buffer.from(header.buffer), Buffer.from(data.buffer)]);
 await mkdir(new URL('../public/data/', import.meta.url), { recursive: true });
 await writeFile(new URL('../public/data/uva-terrain.bin', import.meta.url), out);

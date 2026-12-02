@@ -1,3 +1,7 @@
+// Highest ledge the player walks up without jumping (a stair riser is ~0.18 m).
+const STEP_UP = 0.35;
+// Ledges lower than FOOT_ZONE above the feet collide with a foot-sized circle.
+const FOOT_ZONE = 0.75, FOOT_R = 0.12;
 // 2D circle-vs-footprint collision on a uniform grid. Allocation-free per query.
 import { pointInRing } from './world.js';
 
@@ -58,15 +62,19 @@ export class Collider {
     for (let iter = 0; iter < 3; iter++) {
       let moved = false;
       this._each(pos.x, pos.z, r, (c) => {
-        if (footY >= c.h - 0.05) return;
+        if (footY >= c.h - STEP_UP) return; // low ledges and stair treads are stepped onto, not pushed against
+        // Knee-high things (stairs, curbs, plinths) are tested with the feet, not the whole
+        // body circle: the body is wider than a tread (0.31 m), so it would otherwise reach
+        // the step after next, two risers up, and treat the flight as a wall.
+        const rr = c.h - footY < FOOT_ZONE ? FOOT_R : r;
         const inside = pointInRing(pos.x, pos.z, c.p);
         const d2 = this._closest(pos.x, pos.z, c.p);
-        if (!inside && d2 >= r * r) return;
+        if (!inside && d2 >= rr * rr) return;
         const d = Math.sqrt(d2) || 1e-6;
         let nx = (pos.x - this._out.x) / d, nz = (pos.z - this._out.z) / d;
         if (inside) { nx = -nx; nz = -nz; }
-        pos.x = this._out.x + nx * r;
-        pos.z = this._out.z + nz * r;
+        pos.x = this._out.x + nx * rr;
+        pos.z = this._out.z + nz * rr;
         moved = true;
       });
       if (!moved) break;
@@ -82,7 +90,7 @@ export class Collider {
   floorAt(x, z, maxY) {
     let floor = -Infinity;
     this._each(x, z, 0, (c) => {
-      if (c.h <= maxY + 0.05 && c.h > floor && pointInRing(x, z, c.p)) floor = c.h;
+      if (c.h <= maxY + STEP_UP && c.h > floor && pointInRing(x, z, c.p)) floor = c.h;
     });
     return floor;
   }

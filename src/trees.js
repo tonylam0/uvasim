@@ -13,7 +13,9 @@ import { shared } from './materials.js';
 const TCHUNK = 128;
 const LOD_DIST = 170;
 const CROWN_R = 3.6; // crown radius of the unscaled model (m)
-const GREENS = ['#3f6a2a', '#4a7530', '#365f25', '#557d35', '#456f2b', '#33592a', '#5a7f36', '#4d6b2e'];
+const GREENS = ['#4f8a2e', '#5c9634', '#478027', '#69a13a', '#579030', '#3f7426', '#6fa63c', '#5d8f2f']; // painterly, sunlit
+
+const EVERGREEN = new THREE.Color(0.62, 0.72, 0.68); // darker, bluer foliage
 
 function rng(seed) {
   return () => {
@@ -211,6 +213,15 @@ function treeMaterial() {
         }`)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
         normal *= faceDirection; // cards: keep the crown-volume normal on both sides`)
+      // Matte foliage: no specular at all. Grazing env/sun reflections on the double-sided
+      // cards spiked past 1.0 and bloom turned them into glare blobs in the canopy.
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.directSpecular = vec3(0.0);
+        reflectedLight.indirectSpecular = vec3(0.0);
+        // soft back-light through the leaves (sun behind the crown), BotW-style
+        if (vLeaf > 0.5) reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * vec3(1.0, 0.9, 0.35) * 0.4 * pow(saturate(dot(directionalLights[0].direction, normalize(-vViewPosition))), 4.0);`)
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+        gl_FragColor.rgb = (any(isnan(gl_FragColor.rgb)) ? vec3(0.0) : min(gl_FragColor.rgb, vec3(0.92)));`)
       .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
         diffuseColor.rgb *= 0.55 + 0.5 * texture2D(alphaMap, vAlphaMapUv).g;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -222,12 +233,12 @@ function treeMaterial() {
           diffuseColor.rgb *= 0.85 + 0.3 * th(floor(vLPos * vec3(20.0, 3.0, 20.0)));
         }`);
   };
-  mat.customProgramCacheKey = () => 'uvasim-tree-v4';
+  mat.customProgramCacheKey = () => 'uvasim-tree-v6';
   return mat;
 }
 
 /**
- * @param pts flat array of x, z, crownRadius triples
+ * @param pts flat array of x, z, crownRadius, kind (0 deciduous, 1 evergreen)
  * @returns {update(camera), calls}
  */
 export function buildTrees(scene, pts, terrain) {
@@ -240,28 +251,32 @@ export function buildTrees(scene, pts, terrain) {
   const r = rng(1819);
 
   const byChunk = new Map();
-  for (let i = 0; i < pts.length; i += 3) {
+  for (let i = 0; i < pts.length; i += 4) {
     const k = `${Math.floor(pts[i] / TCHUNK)},${Math.floor(pts[i + 1] / TCHUNK)}`;
     let a = byChunk.get(k);
     if (!a) byChunk.set(k, (a = []));
-    a.push(pts[i], pts[i + 1], pts[i + 2]);
+    a.push(pts[i], pts[i + 1], pts[i + 2], pts[i + 3]);
   }
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
   const chunks = [];
   for (const [key, a] of byChunk) {
-    const n = a.length / 3;
+    const n = a.length / 4;
     const H = new THREE.InstancedMesh(hi, mat, n);
     const Lo = new THREE.InstancedMesh(lo, mat, n);
     for (let i = 0; i < n; i++) {
-      const sc = THREE.MathUtils.clamp(a[i * 3 + 2] / CROWN_R, 0.55, 2.3) * (0.9 + r() * 0.2);
-      p.set(a[i * 3], terrain.heightAt(a[i * 3], a[i * 3 + 1]) - 0.1, a[i * 3 + 1]);
+      const ever = a[i * 4 + 3] === 1;
+      const sc = THREE.MathUtils.clamp(a[i * 4 + 2] / CROWN_R, 0.45, 2.3) * (0.9 + r() * 0.2);
+      p.set(a[i * 4], terrain.heightAt(a[i * 4], a[i * 4 + 1]) - 0.1, a[i * 4 + 1]);
       q.setFromAxisAngle(up, r() * Math.PI * 2);
-      s.set(sc, sc * (0.85 + r() * 0.35), sc);
+      // evergreens: narrower and taller (hollies, magnolias, conifers)
+      if (ever) s.set(sc * 0.7, sc * (1.25 + r() * 0.3), sc * 0.7);
+      else s.set(sc, sc * (0.85 + r() * 0.35), sc);
       m.compose(p, q, s);
       H.setMatrixAt(i, m);
       Lo.setMatrixAt(i, m);
       c.set(GREENS[Math.floor(r() * GREENS.length)]).multiplyScalar(0.92 + r() * 0.16);
+      if (ever) c.multiply(EVERGREEN);
       H.setColorAt(i, c);
       Lo.setColorAt(i, c);
     }

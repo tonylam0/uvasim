@@ -5,6 +5,8 @@ import { writeFile, mkdir } from 'node:fs/promises';
 import { ORIGIN, project } from '../src/geo.js';
 import { applyHeights } from './heights.mjs';
 import { applyCanopy } from './canopy.mjs';
+import { applyUvaGis } from './uvagis.mjs';
+import { applyLidar } from './lidar.mjs';
 
 // south, west, north, east: covers the Lawn, the Rotunda, the Corner and nearby grounds.
 const BBOX = [38.0265, -78.5165, 38.0425, -78.4925];
@@ -16,6 +18,9 @@ const QUERY = `
   relation["building"](${BBOX});
   way["building:part"](${BBOX});
   way["highway"](${BBOX});
+  relation["highway"~"pedestrian|footway"](${BBOX});
+  way["area:highway"](${BBOX});
+  way["place"="square"](${BBOX});
   way["leisure"~"park|pitch|garden|common|track|stadium"](${BBOX});
   way["landuse"~"grass|recreation_ground|meadow|forest"](${BBOX});
   way["natural"~"water|wood|scrub"](${BBOX});
@@ -109,6 +114,8 @@ function heights(t) {
 const colour = (v) => (v && /^#?[0-9a-f]{6}$/i.test(v) ? (v[0] === '#' ? v : '#' + v).toLowerCase() : v || undefined);
 
 function areaKind(t) {
+  // paved plazas: pedestrian areas, area:highway, squares
+  if ((t.highway && (t.area === 'yes' || t.type === 'multipolygon')) || t['area:highway'] || t.place === 'square') return 'plaza';
   if (t.natural === 'water' || t.leisure === 'swimming_pool') return 'water';
   if (t.amenity === 'parking') return 'parking';
   if (t.leisure === 'pitch' || t.leisure === 'stadium' || t.leisure === 'track') return 'pitch';
@@ -167,8 +174,8 @@ function bake(osm) {
       }
     } else if (t.barrier === 'wall' && el.type === 'way' && rings[0]) {
       walls.push({ p: rings[0], h: num(t.height) ?? 1.8, mat: t.material || 'brick' });
-    } else if (t.highway && el.type === 'way') {
-      if (t.tunnel === 'yes' || t.area === 'yes') continue;
+    } else if (t.highway && el.type === 'way' && t.area !== 'yes') {
+      if (t.tunnel === 'yes') continue;
       const w = ROAD_W[t.highway];
       if (!w) continue;
       (PATH_TYPES.has(t.highway) ? paths : roads).push({ p: rings[0], w });
@@ -182,6 +189,12 @@ function bake(osm) {
         if (t.name) a.n = t.name;
         areas.push(a);
       }
+      // holes in a plaza (planting beds, the Jefferson statue's lawn) are grass
+      if (k === 'plaza' && el.type === 'relation')
+        for (const m of el.members.filter((m) => m.role === 'inner' && m.geometry)) {
+          const r = openRing(toPts(m.geometry));
+          if (r.length >= 6) areas.push({ p: r, k: 'grass' });
+        }
     }
   }
   return { origin: ORIGIN, bbox: BBOX, ...dropOutlinesWithParts(buildings), roads, paths, areas, trees, walls };
@@ -222,6 +235,10 @@ const applied = applyHeights(world);
 if (applied != null) console.log(`Applied ${applied} Overture heights from data/overture-heights.json`);
 const crowns = applyCanopy(world);
 if (crowns != null) console.log(`Merged ${crowns} tree crowns from data/canopy-trees.json`);
+const gisReport = applyUvaGis(world);
+if (gisReport) console.log(gisReport);
+const lidarReport = applyLidar(world); // after UVA GIS: also measures the buildings it added
+if (lidarReport) console.log(lidarReport);
 await mkdir(new URL('../public/data/', import.meta.url), { recursive: true });
 const out = new URL('../public/data/uva-world.json', import.meta.url);
 await writeFile(out, JSON.stringify(world));

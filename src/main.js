@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import '@fontsource-variable/inter';
 import './style.css';
 import { buildWorld, pointInRing } from './world.js';
 import { Terrain } from './terrain.js';
@@ -12,9 +13,10 @@ import { buildGrass } from './grass.js';
 import { shared } from './materials.js';
 import { EffectComposer, RenderPass, EffectPass, SMAAEffect, ToneMappingEffect, ToneMappingMode, BloomEffect, HueSaturationEffect, BrightnessContrastEffect } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
-import { Weather } from './live/weather.js';
-import { Precipitation } from './live/precip.js';
+import { GisDebug } from './debug/gisdebug.js';
+import { applyStyle, StyleGradeEffect, AtmosphereEffect } from './style/stylize.js';
 
+applyStyle(); // before any material compiles
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 
@@ -36,9 +38,13 @@ renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoft was removed in r18x; PC
 renderer.toneMapping = THREE.NoToneMapping;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.2, 1600);
+// Narrower lens than an FPS: buildings keep their proportions, like a Pokémon follow cam.
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.2, 1600);
 const sky = new Sky(scene);
-if (params.has('t')) sky.timeOverride = parseFloat(params.get('t'));
+// Always daytime, fair weather: a fixed spring day at golden hour (low warm sun, long
+// shadows, light shafts), still well before sunset. ?t=hours overrides the hour.
+sky.timeOverride = params.has('t') ? parseFloat(params.get('t')) : 18.35;
+sky.postAtmosphere = !params.has('nostyle');
 
 // Tight shadow box that follows the player (texel-snapped to stop shimmering).
 const SHADOW_HALF = 80;
@@ -51,13 +57,14 @@ sun.shadow.normalBias = 0.35;
 
 // ---------------- load world ----------------
 const setStatus = (t) => ($('loading-status').textContent = t);
-let data, terrain;
+let data, terrain, area = null;
 try {
   setStatus('Downloading Grounds…');
   // Both files are fetched in parallel (index.html also preloads them).
-  const [w, t] = await Promise.all([fetch('/data/uva-world.json'), fetch('/data/uva-terrain.bin')]);
+  const AREA = params.get('area') ?? 'academical-village'; // ?area= (empty) turns the pipeline area off
+  const [w, t, a] = await Promise.all([fetch('/data/uva-world.json'), fetch('/data/uva-terrain.bin'), AREA ? fetch(`/data/areas/${AREA}.json`) : null]);
   if (!w.ok || !t.ok) throw new Error();
-  [data, terrain] = await Promise.all([w.json(), t.arrayBuffer().then((b) => new Terrain(b))]);
+  [data, terrain, area] = await Promise.all([w.json(), t.arrayBuffer().then((b) => new Terrain(b)), a?.ok ? a.json() : null]);
 } catch {
   setStatus('Missing map data. Run `npm run fetch-osm && npm run fetch-terrain`, then reload.');
   throw new Error('missing public/data files');
@@ -66,24 +73,18 @@ setStatus('Raising buildings…');
 await new Promise((r) => setTimeout(r, 0)); // let the status paint
 const groundMap = buildGroundMap(data, terrain, renderer);
 const terrainChunks = terrain.build(scene, groundMap);
-const world = buildWorld(data, scene, terrain);
+const world = buildWorld(data, scene, terrain, area);
+const gis = area ? new GisDebug(scene, terrain, area, world.factory) : null;
+if (gis && params.has('gis')) gis.toggle(true);
 const grass = buildGrass(scene, terrain, groundMap);
 const collider = new Collider(world.colliders);
 const player = new Player(scene, collider, terrain);
 const minimap = new Minimap($('minimap'), groundMap);
 
-// ---------------- live layer: weather, satellites, aircraft ----------------
-const precip = new Precipitation(scene);
-const weather = new Weather(params.get('wx'));
-weather.onChange((w) => {
-  sky.setWeather(w);
-  precip.set(w);
-  if (w.tempF != null) $('weather').textContent = `${w.label} · ${Math.round(w.tempF)}°F`;
-});
 
 // Spawn on the Lawn between Pavilions VII and VIII, facing the Rotunda.
 const lm = (n) => world.landmarks.find((l) => l.name === n);
-const [pa, pb, rot] = [lm('Pavillion VII'), lm('Pavillion VIII'), lm('The Rotunda')];
+const [pa, pb, rot] = [lm('Pavillion VII') || lm('Pavilion VII/Colonnade Club'), lm('Pavillion VIII') || lm('Pavilion VIII'), lm('The Rotunda') || lm('Rotunda')];
 const spawn = pa && pb ? { x: (pa.x + pb.x) / 2, z: (pa.z + pb.z) / 2 } : project(38.0342, -78.5034);
 const face = rot ? Math.atan2(-(rot.x - spawn.x), -(rot.z - spawn.z)) : 0;
 player.spawn(spawn.x, spawn.z, face);
@@ -97,16 +98,21 @@ sky.attachEnvironment(renderer, scene);
 const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType });
 composer.addPass(new RenderPass(scene, camera));
 const ao = new N8AOPostPass(scene, camera, innerWidth, innerHeight);
-Object.assign(ao.configuration, { aoRadius: 2.2, distanceFalloff: 1.2, intensity: 2.6, halfRes: true, gammaCorrection: false, aoSamples: 12, denoiseSamples: 8 });
+Object.assign(ao.configuration, { aoRadius: 1.6, distanceFalloff: 1.0, intensity: 1.5, halfRes: true, gammaCorrection: false, aoSamples: 12, denoiseSamples: 8 });
 composer.addPass(ao);
 // Neutral tone mapping keeps hues true (AgX/ACES grey the greens and blues out),
 // then a light grade for the saturated, sunny look of the reference.
 const toneMap = new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL });
+// shader-pack atmosphere (haze + god rays) works in linear HDR, before bloom and tone map
+const atmos = new AtmosphereEffect();
+if (sky.postAtmosphere) composer.addPass(new EffectPass(camera, atmos));
 composer.addPass(new EffectPass(camera,
-  new BloomEffect({ intensity: 0.3, luminanceThreshold: 0.9, mipmapBlur: true }),
+  // soft, wide glow on the brightest sky and sunlit stone only (BotW haze), never on foliage
+  new BloomEffect({ intensity: 0.4, luminanceThreshold: 0.9, luminanceSmoothing: 0.35, mipmapBlur: true, radius: 0.85 }),
   toneMap,
-  new BrightnessContrastEffect({ contrast: 0.08 }),
-  new HueSaturationEffect({ saturation: 0.06 }),
+  new BrightnessContrastEffect({ contrast: 0.06 }),
+  new HueSaturationEffect({ saturation: -0.04 }),
+  new StyleGradeEffect({ strength: params.has('nostyle') ? 0 : 1 }),
 ));
 composer.addPass(new EffectPass(camera, new SMAAEffect()));
 
@@ -118,37 +124,95 @@ $('loading').classList.add('done');
 // ---------------- input ----------------
 const keys = new Set();
 const input = { x: 0, z: 0, sprint: false, jumpPressed: false };
-let camYaw = player.facing, camPitch = 0.28, camDist = 5.5, shoulder = 0.55;
+// Pokémon-style follow camera: centred behind the player, raised, looking slightly down,
+// far enough back that the trainer is small against the architecture.
+let camYaw = player.facing, camPitch = 0.24, camDist = 8, shoulder = 0;
 let firstPerson = false;
 let locked = false;
 
+let paused = false, started = false;
+const settings = JSON.parse(localStorage.getItem('uvasim-settings') || '{"sens":1,"invert":false}');
+
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
+  if (paused) {
+    // Esc closes the menu (pointer lock itself already exited on the first Esc)
+    if (e.code === 'Escape' && !$('pause').classList.contains('hidden')) resume();
+    return;
+  }
   keys.add(e.code);
+  // Space/Enter must never reach a focused menu button (it would "click" Back to Lawn).
+  if (e.code === 'Space' || e.code === 'Enter') e.preventDefault();
   if (e.code === 'Space') input.jumpPressed = true;
   if (e.code === 'KeyV') firstPerson = !firstPerson;
   if (e.code === 'KeyQ') shoulder = -shoulder;
   if (e.code === 'KeyY') minimap.northUp = !minimap.northUp;
+  if (e.code === 'KeyG' && gis) gis.toggle();
   if (e.code === 'Backquote') $('fps').classList.toggle('show');
   if (e.code === 'KeyH') $('help').classList.toggle('show');
 });
-addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('keyup', (e) => {
+  keys.delete(e.code);
+  if (!paused && (e.code === 'Space' || e.code === 'Enter')) e.preventDefault();
+});
 addEventListener('blur', () => keys.clear());
 
 const canvas = renderer.domElement;
-$('play').addEventListener('click', () => canvas.requestPointerLock());
-canvas.addEventListener('click', () => !locked && canvas.requestPointerLock());
+// Pointer lock: the browser always releases it on Esc (pages can't intercept that),
+// so losing the lock after the game has started opens the pause menu.
+function lock() {
+  const p = canvas.requestPointerLock();
+  // Chrome refuses a re-lock for ~1 s after Esc; try once more after that.
+  if (p && p.catch) p.catch(() => setTimeout(() => canvas.requestPointerLock()?.catch?.(() => {}), 1100));
+}
+function showPause(on) {
+  paused = on;
+  $('pause').classList.toggle('hidden', !on);
+  if (on) { keys.clear(); input.x = input.z = 0; }
+}
+function resume() { showPause(false); lock(); }
+$('play').addEventListener('click', lock);
+canvas.addEventListener('click', () => !locked && !paused && lock());
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
-  $('overlay').classList.toggle('hidden', locked);
+  if (locked) {
+    document.activeElement?.blur?.(); // drop focus left on a menu button
+    started = true;
+    showPause(false);
+    $('overlay').classList.add('hidden');
+  } else if (started && $('overlay').classList.contains('hidden')) {
+    showPause(true);
+  }
 });
+$('gear').addEventListener('click', () => {
+  if (locked) document.exitPointerLock(); // pointerlockchange opens the menu
+  else showPause($('pause').classList.contains('hidden'));
+});
+$('btn-resume').addEventListener('click', resume);
+$('btn-menu').addEventListener('click', () => { showPause(false); $('overlay').classList.remove('hidden'); });
+$('btn-respawn').addEventListener('click', () => {
+  player.spawn(spawn.x, spawn.z, face);
+  camYaw = face;
+  resume();
+});
+const sens = $('sens'), invert = $('invert');
+sens.value = settings.sens;
+invert.checked = settings.invert;
+const saveSettings = () => {
+  settings.sens = +sens.value;
+  settings.invert = invert.checked;
+  localStorage.setItem('uvasim-settings', JSON.stringify(settings));
+};
+sens.addEventListener('input', saveSettings);
+invert.addEventListener('change', saveSettings);
 addEventListener('mousemove', (e) => {
   if (!locked) return;
-  camYaw -= e.movementX * 0.0024;
-  camPitch = THREE.MathUtils.clamp(camPitch + e.movementY * 0.0024, -0.9, 1.25);
+  const k = 0.0024 * settings.sens;
+  camYaw -= e.movementX * k;
+  camPitch = THREE.MathUtils.clamp(camPitch + e.movementY * k * (settings.invert ? -1 : 1), -0.9, 1.25);
 });
 addEventListener('wheel', (e) => {
-  camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.006, 2.5, 14);
+  camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.006, 3, 18);
 }, { passive: true });
 
 addEventListener('resize', () => {
@@ -168,7 +232,7 @@ let armLen = camDist;
 function updateCamera(dt) {
   // Smoothly follow the player's head (critically-damped-ish exponential).
   const follow = 1 - Math.exp(-18 * dt);
-  look.set(player.pos.x, player.pos.y + 1.55, player.pos.z);
+  look.set(player.pos.x, player.pos.y + 1.45, player.pos.z);
   camTarget.lerp(look, follow);
 
   const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
@@ -218,8 +282,9 @@ function updateHud(dt, frameMs) {
   hudT -= dt;
   if (hudT > 0) return;
   hudT = 0.25;
-  const now = new Date();
-  clockEl.textContent = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  // in-game time (the world is always a fair afternoon), not the computer's clock
+  const h = sky.timeOverride ?? 15, hh = Math.floor(h), mm = Math.round((h % 1) * 60);
+  clockEl.textContent = `${((hh + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'}`;
   const place = nearestPlace(player.pos.x, player.pos.z);
   if (place !== lastPlace) {
     placeEl.textContent = place;
@@ -259,6 +324,7 @@ if (params.get('at')) {
   player.spawn(x, z, ((deg || 0) * Math.PI) / 180);
   camYaw = player.facing;
 }
+camTarget.set(player.pos.x, player.pos.y + 1.45, player.pos.z); // start the follow cam on the player, not the origin
 let last = performance.now();
 let frameMs = 16.7;
 
@@ -285,12 +351,11 @@ renderer.setAnimationLoop(() => {
 
   // Sun/moon: below the horizon we keep a dim "moonlight" from above so the world stays readable.
   sky.update(camera, dt);
-  sun.shadow.intensity = sky.shadowStrength;
+  sun.shadow.intensity = sky.shadowStrength * 0.85; // shade keeps cool sky colour, not black
   shared.night.value = sky.night;
   if (shared.lampMaterial) shared.lampMaterial.emissiveIntensity = sky.night * 4;
-  precip.update(dt, camera);
   lightDir.copy(sky.sunDir);
-  if (lightDir.y < 0.35) { lightDir.y = 0.35; }
+  if (lightDir.y < 0.24) { lightDir.y = 0.24; } // low sun, long shadows
   lightDir.normalize();
   const texel = (SHADOW_HALF * 2) / sun.shadow.mapSize.x;
   const fx = Math.round(player.pos.x / texel) * texel, fz = Math.round(player.pos.z / texel) * texel;
@@ -298,6 +363,8 @@ renderer.setAnimationLoop(() => {
   sun.position.set(fx + lightDir.x * 150, player.pos.y + lightDir.y * 150, fz + lightDir.z * 150);
 
   minimap.draw(player.pos.x, player.pos.z, camYaw, player.facing);
+  gis?.update(player.pos.x, player.pos.z);
+  atmos.sync(camera, sky.sunDir, scene.fog.color, sun.color);
   composer.render(dt);
   updateHud(dt, frameMs);
   adaptQuality(dt, frameMs);
@@ -305,3 +372,4 @@ renderer.setAnimationLoop(() => {
 
 if (params.has('debug')) $('fps').classList.add('show');
 console.info(`[uvasim] ${data.buildings.length} buildings, ${world.treeCount} trees, ${world.drawables} building/tree groups, ${terrainChunks} terrain chunks, terrain ${terrain.cols}x${terrain.rows}`);
+

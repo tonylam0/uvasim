@@ -5,8 +5,8 @@
 import * as THREE from 'three';
 import { patchTerrainMaterial } from './materials.js';
 
-const STRIDE = 2; // render every 2nd sample (3 m data -> 6 m mesh)
-const CHUNK_CELLS = 48; // cells per chunk side -> ~290 m chunks, frustum-culled
+const STRIDE = 1; // render every sample (2 m lidar DEM: stairs, banks and building pads read true)
+const CHUNK_CELLS = 128; // cells per chunk side -> ~256 m chunks, frustum-culled
 
 export class Terrain {
   constructor(buffer) {

@@ -23,10 +23,12 @@ export function sunPosition(date = new Date()) {
   return { alt, az }; // az: 0 = north, clockwise
 }
 
-const DAY = { top: new THREE.Color(0x2468bf), horizon: new THREE.Color(0xb4d4ec) };
+const DAY = { top: new THREE.Color(0x4a97e2), horizon: new THREE.Color(0xdcebee) }; // pale, slightly warm haze at the horizon
 const DUSK = { top: new THREE.Color(0x3a4f86), horizon: new THREE.Color(0xf2a774) };
 const WHITE = new THREE.Color(0xffffff);
 const GREY = new THREE.Color();
+// golden hour, after shader packs: violet-blue zenith over a peach horizon
+const GOLD = { top: new THREE.Color(0x6577cf), horizon: new THREE.Color(0xf8c49c) };
 const NIGHT = { top: new THREE.Color(0x0b1430), horizon: new THREE.Color(0x26355c) };
 
 export class Sky {
@@ -40,6 +42,7 @@ export class Sky {
       cloudOff: { value: new THREE.Vector2() },
       night: { value: 0 },
       flash: { value: 0 },
+      glow: { value: new THREE.Color(0xffb366) }, // sun halo / in-scatter colour
     };
     const mat = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
@@ -55,7 +58,7 @@ export class Sky {
         }`,
       fragmentShader: /* glsl */ `
         uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; uniform vec3 cloudCol;
-        uniform vec2 cloudOff; uniform float cover; uniform float night; uniform float flash;
+        uniform vec2 cloudOff; uniform float cover; uniform float night; uniform float flash; uniform vec3 glow;
         varying vec3 vDir;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float hash3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
@@ -84,7 +87,10 @@ export class Sky {
             col += vec3(0.9, 0.93, 1.0) * star * night * clear * smoothstep(0.0, 0.15, d.y);
           }
           // sun disc + glow, hidden behind cloud
-          col += vec3(1.0, 0.9, 0.7) * (pow(s, 900.0) * 1.5 * clear + pow(s, 12.0) * 0.18);
+          // warm in-scatter around the sun, strongest at the horizon, then halo and disc
+          col = mix(col, glow * 1.08, pow(s, 3.0) * (1.0 - h) * 0.55);
+          col += glow * (pow(s, 5.0) * 0.16 + pow(s, 60.0) * 0.22);
+          col += vec3(1.0, 0.93, 0.78) * pow(s, 1600.0) * 5.0 * clear;
           // clouds: fbm on a plane above the camera
           if (d.y > 0.0 && cover > 0.01) {
             vec2 uv = d.xz / (d.y + 0.12) * 0.9 + cloudOff;
@@ -92,7 +98,8 @@ export class Sky {
             float c = smoothstep(1.0 - cover * 0.95, 1.15 - cover * 0.8, n + cover * 0.25);
             c *= smoothstep(0.0, 0.18, d.y);
             float lit = 0.75 + 0.25 * smoothstep(0.3, 0.8, n) + pow(s, 6.0) * 0.4;
-            col = mix(col, cloudCol * lit, c * 0.95);
+            // puffy clouds: sun-side edges catch gold, the rest stays soft lilac-white
+            col = mix(col, cloudCol * lit + glow * pow(s, 3.0) * 0.55, c * 0.92);
           }
           col += flash * vec3(0.75, 0.8, 1.0);
           gl_FragColor = vec4(col, 1.0);
@@ -105,13 +112,13 @@ export class Sky {
     scene.add(this.mesh);
 
     this.sun = new THREE.DirectionalLight(0xffffff, 3);
-    this.hemi = new THREE.HemisphereLight(0xcfe3ff, 0x5d6b3a, 1.2);
+    this.hemi = new THREE.HemisphereLight(0xcfe3ff, 0x6f7f3c, 1.2);
     scene.add(this.sun, this.sun.target, this.hemi);
     scene.fog = new THREE.Fog(DAY.horizon.clone(), 220, 1500);
     this.scene = scene;
     this.sunDir = new THREE.Vector3();
     this.timeOverride = null; // hours, for testing (e.g. ?t=18.5)
-    this.weather = { cloud: 0.2, fog: 0, precip: 'none', intensity: 0, storm: false, windMs: 2, windFromDeg: 270 };
+    this.weather = { cloud: 0.34, fog: 0, precip: 'none', intensity: 0, storm: false, windMs: 2, windFromDeg: 270 };
     this.flashT = 0;
     this.nextFlash = 6;
   }
@@ -141,10 +148,10 @@ export class Sky {
   }
 
   update(camera, dt = 0) {
-    const now = new Date();
-    if (this.timeOverride != null) {
-      now.setHours(Math.floor(this.timeOverride), (this.timeOverride % 1) * 60, 0, 0);
-    }
+    // fixed spring day (high, warm sun); timeOverride picks the hour
+    const now = new Date(2026, 3, 22);
+    const h = this.timeOverride ?? 15;
+    now.setHours(Math.floor(h), (h % 1) * 60, 0, 0);
     const { alt, az } = sunPosition(now);
     // world: -z north, +x east
     this.sunDir.set(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt));
@@ -156,6 +163,10 @@ export class Sky {
     const t = this.uniforms.top.value, hz = this.uniforms.horizon.value;
     t.copy(NIGHT.top).lerp(DAY.top, day).lerp(DUSK.top, Math.max(dusk, 0) * 0.5);
     hz.copy(NIGHT.horizon).lerp(DAY.horizon, day).lerp(DUSK.horizon, Math.max(dusk, 0) * 0.75);
+    const warm = 1 - THREE.MathUtils.smoothstep(a, 6, 42); // golden-hour amount
+    this.warm = warm;
+    t.lerp(GOLD.top, warm * 0.5);
+    hz.lerp(GOLD.horizon, warm * 0.8);
     const w = this.weather, cover = w.cloud;
     // overcast: pull sky toward grey, darker when it is raining
     const gloom = cover * cover * (0.55 + 0.25 * w.intensity);
@@ -164,8 +175,12 @@ export class Sky {
     hz.lerp(GREY, gloom * 0.8);
     this.scene.fog.color.copy(hz);
     // fog distance: clear 120..900 m, thick fog 12..160 m
-    this.scene.fog.near = THREE.MathUtils.lerp(220, 12, w.fog);
-    this.scene.fog.far = THREE.MathUtils.lerp(1500, 160, w.fog);
+    // aerial perspective: distance turns soft blue early, like a painted backdrop
+    this.scene.fog.near = THREE.MathUtils.lerp(70, 12, w.fog);
+    this.scene.fog.far = THREE.MathUtils.lerp(900, 160, w.fog);
+    // haze is a post pass (stylize.js); scene fog only finishes the far distance, where the
+    // depth buffer can no longer tell hills from sky
+    if (this.postAtmosphere) { this.scene.fog.near = 650; this.scene.fog.far = 1500; }
 
     const u = this.uniforms;
     u.cover.value = cover;
@@ -191,14 +206,19 @@ export class Sky {
 
     const sunDim = 1 - 0.75 * cover * cover;
     this.sun.intensity = (0.25 + 3.6 * day) * sunDim;
-    this.sun.color.setHSL(0.09, 0.6 * (1 - day) + 0.15, 0.62 + 0.3 * day);
+    // warm gold sunlight, deepening to orange as the sun drops
+    this.sun.color.setHSL(0.1 - 0.035 * warm, Math.min(1, 0.6 * (1 - day) + 0.32 + 0.5 * warm), 0.62 + 0.27 * day - 0.1 * warm);
+    this.sun.intensity *= 1 + 0.25 * warm;
+    u.glow.value.copy(this.sun.color).lerp(GOLD.horizon, 0.35);
     this.hemi.intensity = ((0.55 + 0.75 * day) * (1 - 0.15 * cover)) * (this.hemiScale ?? 1) + flash * 2.5;
     this.night = 1 - THREE.MathUtils.smoothstep(a, -8, 2);
     if (this.pmrem) {
       this.envT += dt;
       if (this.envT > 20) this.refreshEnvironment();
     }
-    this.hemi.color.copy(t).lerp(WHITE, 0.5);
+    // cool, blue-violet skylight in the shade; warm bounce from the ground
+    this.hemi.color.copy(t).lerp(WHITE, 0.45);
+    this.hemi.groundColor.setHex(0x7d6a40);
     this.shadowStrength = sunDim;
 
     this.mesh.position.copy(camera.position);

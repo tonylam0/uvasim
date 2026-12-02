@@ -48,14 +48,14 @@ export function buildingMaterial() {
           float bu = u + mod(row, 2.0) * bw * 0.5;
           float colI = floor(bu / bw);
           float r = h21(vec2(row, colI));
-          vec3 b = c * (0.84 + 0.28 * r);
+          vec3 b = c * (0.92 + 0.14 * r);
           b = mix(b, b * vec3(0.78, 0.74, 0.76), step(0.93, r)); // burnt headers
           float fu = fract(bu / bw), fv = fract(v / bh);
           float wu = fwidth(bu / bw), wv = fwidth(v / bh);
           float mort = max(1.0 - smoothstep(0.02, 0.02 + wu, min(fu, 1.0 - fu)),
                            1.0 - smoothstep(0.05, 0.05 + wv, min(fv, 1.0 - fv)));
           vec3 mortar = mix(c, vec3(0.62, 0.59, 0.54), 0.55);
-          mort *= 0.75;
+          mort *= 0.35; // stylised: soft mortar, the wall reads as one warm mass
           float fade = 1.0 - smoothstep(0.08, 0.3, max(wu, wv)); // far away: average colour, no moire
           return mix(mix(c, mortar, 0.1), mix(b, mortar, mort), fade);
         }`)
@@ -64,13 +64,59 @@ export function buildingMaterial() {
         int k = int(vKind + 0.5);
         float u = vFac.x, v = vFac.y, L = vFac.z, eave = vFac.w;
         float grime = 0.9 + 0.14 * vnoise(vWPos.xz * 0.35 + v * 0.15);
-        if (k == 1 || k == 2 || k == 6 || k == 0) {
+        if (k == 8) {
+          // Rotunda terrace arcade: brick, a row of semicircular lunettes with white
+          // fan sashes and stone arches near the top, white coping above
+          vec3 c = brickWall(diffuseColor.rgb, u, v) * grime;
+          c *= mix(0.78, 1.0, smoothstep(0.35, 0.75, v));
+          float nb = max(floor(L / 2.9), 1.0), bay = L / nb;
+          float lu = mod(u, bay) - bay * 0.5;
+          float cy = eave - 1.75, rr = 0.74;
+          vec2 q = vec2(lu, v - cy);
+          float r = length(q), up = step(0.0, q.y);
+          float arch = band(r, rr, rr + 0.16) * up;
+          float glassA = (1.0 - smoothstep(rr - 0.012, rr + 0.012, r)) * up;
+          float ang = atan(q.y, q.x);
+          float spoke = 1.0 - smoothstep(0.035, 0.06, abs(fract(ang / (3.14159 / 5.0) + 0.5) - 0.5) * r * 3.14159 / 5.0 * 6.0);
+          float sash = max(band(r, rr - 0.08, rr), max(band(r, 0.22, 0.28), max(spoke * step(0.24, r), band(q.y, -0.02, 0.05))));
+          vec3 glass = vec3(0.05, 0.06, 0.07);
+          c = mix(c, vec3(0.80, 0.77, 0.70), arch);
+          c = mix(c, mix(glass, vec3(0.93, 0.92, 0.88), sash), glassA);
+          c = mix(c, vec3(0.80, 0.77, 0.70), band(abs(lu), -1.0, rr + 0.18) * band(v, cy - 0.12, cy));
+          facRough = mix(facRough, 0.1, glassA * (1.0 - sash));
+          diffuseColor.rgb = c;
+        } else if (k == 10) {
+          // Rotunda terrace, full-storey (north) walls: tall round-arched sash windows in
+          // white stone surrounds with a sill, glazing bars and a fanlight
+          vec3 c = brickWall(diffuseColor.rgb, u, v) * grime;
+          float nb = max(floor(L / 2.9), 1.0), bay = L / nb;
+          float lu = mod(u, bay) - bay * 0.5, au = abs(lu);
+          float cy = eave - 1.55, rr = 0.6, bot = cy - 2.55;
+          vec2 q = vec2(lu, v - cy);
+          float r = length(q), up = step(0.0, q.y);
+          float inArch = (1.0 - smoothstep(rr - 0.012, rr + 0.012, r)) * up;
+          float inRect = band(au, -1.0, rr) * band(v, bot, cy + 0.001) * (1.0 - up);
+          float glassA = max(inArch, inRect);
+          float surround = max(band(r, rr, rr + 0.15) * up, band(au, rr, rr + 0.15) * band(v, bot, cy) * (1.0 - up));
+          float sill = band(au, -1.0, rr + 0.24) * band(v, bot - 0.16, bot);
+          float ang = atan(q.y, q.x);
+          float spoke = (1.0 - smoothstep(0.03, 0.05, abs(fract(ang / (3.14159 / 4.0) + 0.5) - 0.5) * r * 0.8)) * up;
+          float rowH = (cy - bot) / 5.0;
+          float bars = max(max(band(abs(lu), -1.0, 0.03), band(abs(au - rr * 0.5), -1.0, 0.025) * (1.0 - up)),
+                       max(band(abs(fract((v - bot) / rowH + 0.5) - 0.5) * rowH, -1.0, 0.025) * (1.0 - up), band(q.y, -0.03, 0.04)));
+          float sash = max(max(bars, spoke * step(0.18, r)), band(r, rr - 0.07, rr) * up);
+          vec3 glass = vec3(0.05, 0.06, 0.07);
+          c = mix(c, vec3(0.82, 0.79, 0.72), max(surround, sill));
+          c = mix(c, mix(glass, vec3(0.93, 0.92, 0.88), sash), glassA);
+          facRough = mix(facRough, 0.1, glassA * (1.0 - sash));
+          diffuseColor.rgb = c;
+        } else if (k == 1 || k == 2 || k == 6 || k == 0 || k == 9) {
           vec3 c = diffuseColor.rgb;
-          if (k == 1 || k == 6) c = brickWall(c, u, v);
+          if (k == 1 || k == 6 || k == 9) c = brickWall(c, u, v);
           else c *= 0.95 + 0.08 * vnoise(vec2(u, v) * 2.0);
           c *= grime;
           c *= mix(0.78, 1.0, smoothstep(0.35, 0.75, v)); // damp, darker base course
-          if ((k == 1 || k == 2) && L > 2.0 && v > 0.8 && v < eave - 0.7) {
+          if ((k == 1 || k == 2 || k == 9) && L > 2.0 && v > 0.8 && v < eave - 0.7) {
             float nb = max(floor(L / 3.1), 1.0), bay = L / nb;
             float lu = mod(u, bay) - bay * 0.5, au = abs(lu);
             float fl = 3.3, lv = mod(v, fl);
@@ -132,7 +178,7 @@ export function buildingMaterial() {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += facEmit;`);
   };
-  mat.customProgramCacheKey = () => 'uvasim-building-v1';
+  mat.customProgramCacheKey = () => 'uvasim-building-v3';
   return mat;
 }
 
@@ -161,14 +207,16 @@ export function patchTerrainMaterial(mat, maskTex) {
           q.x += mod(floor(q.y), 2.0) * 0.5;
           vec2 f = fract(q);
           float r = h21(floor(q));
-          float wq = fwidth(q.x);
-          float mort = max(1.0 - smoothstep(0.05, 0.05 + wq, min(f.x, 1.0 - f.x)), 1.0 - smoothstep(0.08, 0.08 + wq, min(f.y, 1.0 - f.y)));
-          vec3 brick = mix(c * (0.82 + 0.3 * r), vec3(0.56, 0.52, 0.47), mort * (1.0 - smoothstep(0.15, 0.5, wq)));
+          vec2 wq2 = fwidth(q);
+          float wq = max(wq2.x, wq2.y);
+          float mort = max(1.0 - smoothstep(0.05, 0.05 + wq2.x, min(f.x, 1.0 - f.x)), 1.0 - smoothstep(0.08, 0.08 + wq2.y, min(f.y, 1.0 - f.y)));
+          float near = 1.0 - smoothstep(0.2, 0.5, wq); // fade pattern before it aliases
+          vec3 brick = mix(c * mix(1.0, 0.82 + 0.3 * r, near), vec3(0.56, 0.52, 0.47), mort * near * 0.8);
           c = mix(c, brick, mk.g);
           // asphalt grain
           c *= mix(1.0, 0.9 + 0.16 * vnoise(w * 3.0) * vnoise(w * 0.6), mk.b);
           diffuseColor.rgb = c;
         }`);
   };
-  mat.customProgramCacheKey = () => 'uvasim-terrain-v1';
+  mat.customProgramCacheKey = () => 'uvasim-terrain-v2';
 }

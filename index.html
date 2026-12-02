@@ -39,11 +39,63 @@
       </div>
     </div>
 
+    <button id="gear" aria-label="Settings and controls">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+
+    <div id="pause" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="panel">
+        <header class="panel-head">
+          <h2 id="pause-title">Settings</h2>
+          <p class="panel-sub">Press <kbd>Esc</kbd> to return to the game</p>
+        </header>
+        <div class="scroll">
+          <section>
+            <h3>Movement</h3>
+            <div class="group">
+              <div class="row"><span>Move</span><span class="combo"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></div>
+              <div class="row"><span>Sprint</span><kbd>Shift</kbd></div>
+              <div class="row"><span>Jump</span><kbd>Space</kbd></div>
+            </div>
+          </section>
+          <section>
+            <h3>Camera</h3>
+            <div class="group">
+              <div class="row"><span>Look</span><kbd>Mouse</kbd></div>
+              <div class="row"><span>Zoom</span><kbd>Scroll</kbd></div>
+              <div class="row"><span>Swap shoulder</span><kbd>Q</kbd></div>
+              <div class="row"><span>First person</span><kbd>V</kbd></div>
+            </div>
+          </section>
+          <section>
+            <h3>World</h3>
+            <div class="group">
+              <div class="row"><span>Minimap north-up</span><kbd>Y</kbd></div>
+              <div class="row"><span>Show FPS</span><kbd>`</kbd></div>
+              <div class="row"><span>Controls panel</span><kbd>H</kbd></div>
+            </div>
+          </section>
+          <section>
+            <h3>Mouse</h3>
+            <div class="group">
+              <label class="row"><span>Sensitivity</span><input id="sens" type="range" min="0.3" max="2.5" step="0.05" value="1" /></label>
+              <label class="row"><span>Invert vertical look</span><input id="invert" type="checkbox" class="switch" /></label>
+            </div>
+          </section>
+        </div>
+        <footer class="btns">
+          <button id="btn-respawn" class="btn">Back to Lawn</button>
+          <button id="btn-menu" class="btn">Main Menu</button>
+          <button id="btn-resume" class="btn primary">Resume</button>
+        </footer>
+      </div>
+    </div>
+
     <div id="overlay">
       <div class="card">
         <div class="eyebrow">Wahoowa</div>
         <h1>UVA Simulator</h1>
-        <p>Walk the Lawn, the Range, and the Corner. Live Charlottesville weather.</p>
+        <p>Walk the Lawn, the Range, and the Corner. A sunny afternoon on Grounds.</p>
         <button id="play">Click to play</button>
         <p class="hint">WASD to move · Mouse to look · H for controls · Esc to pause</p>
       </div>

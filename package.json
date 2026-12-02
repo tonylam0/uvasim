@@ -9,17 +9,29 @@
     "fetch-osm": "node scripts/fetch-osm.mjs",
     "fetch-terrain": "node scripts/fetch-terrain.mjs",
     "fetch-heights": "node scripts/fetch-heights.mjs",
-    "fetch-canopy": "node scripts/fetch-canopy.mjs"
+    "fetch-uva-gis": "node scripts/fetch-uva-gis.mjs",
+    "fetch-canopy": "node scripts/fetch-canopy.mjs",
+    "fetch-lidar": "node scripts/fetch-lidar.mjs",
+    "fetch-basemap": "node scripts/fetch-uva-basemap.mjs",
+    "reference": "node scripts/build-reference.mjs",
+    "pipeline:fetch": "node pipeline/fetch-sources.mjs",
+    "pipeline:habs": "node pipeline/fetch-habs.mjs",
+    "pipeline:inventory": "node pipeline/build-inventory.mjs",
+    "pipeline": "node pipeline/fetch-sources.mjs && node pipeline/build-inventory.mjs"
   },
   "license": "ISC",
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
     "n8ao": "^2.1.0",
     "postprocessing": "^6.39.6",
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@mapbox/vector-tile": "^3.0.0",
     "geotiff": "^3.0.5",
     "jpeg-js": "^0.4.4",
+    "laz-perf": "^0.0.7",
+    "pbf": "^5.2.1",
     "vite": "^8.4.1"
   },
   "type": "module"

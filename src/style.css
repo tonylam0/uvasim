@@ -81,3 +81,118 @@ html, body { height: 100%; overflow: hidden; background: #0b1430; font-family: v
 @keyframes spin { to { transform: rotate(360deg); } }
 
 body.shot #hud, body.shot #overlay { display: none !important; }
+
+/* ---------- settings menu (Esc): frosted glass ---------- */
+#gear {
+  position: fixed; top: 16px; right: 16px; z-index: 6; width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center; color: rgba(255, 255, 255, 0.92); cursor: pointer;
+  background: rgba(255, 255, 255, 0.14); border: 0;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.35), 0 6px 20px rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%);
+  transition: transform 0.3s cubic-bezier(.2, .8, .2, 1), background 0.2s;
+}
+#gear:hover { transform: rotate(45deg); background: rgba(255, 255, 255, 0.22); }
+#gear svg { width: 20px; height: 20px; }
+
+#pause {
+  position: fixed; inset: 0; z-index: 7; display: flex; justify-content: flex-end; align-items: flex-start;
+  padding: 68px 16px 16px; background: transparent; transition: opacity 0.22s ease;
+  font-family: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-feature-settings: 'cv11', 'ss01', 'ss03';
+  -webkit-font-smoothing: antialiased;
+}
+#pause.hidden { opacity: 0; pointer-events: none; }
+#pause .panel {
+  width: min(400px, calc(100vw - 32px)); max-height: calc(100vh - 84px);
+  display: flex; flex-direction: column;
+  border-radius: 24px; color: #fff;
+  /* tinted, heavily blurred glass: the scene's colours bleed through, darkened for legibility */
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 30%),
+    rgba(28, 32, 44, 0.42);
+  backdrop-filter: blur(48px) saturate(170%) brightness(0.86);
+  -webkit-backdrop-filter: blur(48px) saturate(170%) brightness(0.86);
+  box-shadow:
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 24px 60px rgba(0, 0, 0, 0.32);
+  transition: transform 0.28s cubic-bezier(.2, .8, .2, 1);
+  overflow: hidden;
+}
+#pause.hidden .panel { transform: translateY(-8px) scale(0.98); transform-origin: top right; }
+
+.panel-head { padding: 28px 28px 16px; }
+.panel-head h2 {
+  font-size: 26px; line-height: 32px; font-weight: 650; letter-spacing: -0.022em;
+}
+.panel-sub {
+  margin-top: 4px; font-size: 13px; line-height: 18px; font-weight: 450; letter-spacing: -0.006em;
+  color: rgba(255, 255, 255, 0.62);
+}
+.panel-sub kbd { font-size: 11px; padding: 1px 6px; min-width: 0; height: 18px; line-height: 16px; vertical-align: 1px; }
+
+#pause .scroll {
+  overflow-y: auto; padding: 0 20px 4px; scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+  mask-image: linear-gradient(to bottom, transparent, #000 10px, #000 calc(100% - 14px), transparent);
+}
+#pause section { margin-top: 14px; }
+#pause section:first-child { margin-top: 6px; }
+#pause h3 {
+  padding: 0 8px 7px; font-size: 12px; line-height: 16px; font-weight: 550; letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.55);
+}
+#pause .group {
+  border-radius: 14px; background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+}
+#pause .row {
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  min-height: 46px; padding: 0 14px 0 16px;
+  font-size: 15px; line-height: 20px; font-weight: 450; letter-spacing: -0.012em;
+}
+#pause .row + .row::before {
+  content: ''; position: absolute; top: 0; left: 16px; right: 0; height: 0.5px; background: rgba(255, 255, 255, 0.16);
+}
+#pause kbd {
+  display: inline-block; min-width: 26px; height: 26px; padding: 0 8px; border-radius: 7px;
+  font: 550 12.5px/26px 'Inter Variable', 'Inter', system-ui, sans-serif; letter-spacing: 0; text-align: center;
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.28), 0 1px 0 rgba(0, 0, 0, 0.12);
+}
+#pause .combo { display: inline-flex; gap: 4px; }
+#pause input[type=range] {
+  -webkit-appearance: none; appearance: none; width: 140px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.28);
+}
+#pause input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25), 0 0 0 0.5px rgba(0, 0, 0, 0.06); cursor: pointer;
+}
+#pause input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: #fff; }
+#pause .switch {
+  -webkit-appearance: none; appearance: none; position: relative; width: 44px; height: 26px; border-radius: 13px;
+  background: rgba(255, 255, 255, 0.24); cursor: pointer; transition: background 0.2s;
+}
+#pause .switch::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%; background: #fff;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25); transition: transform 0.22s cubic-bezier(.2, .8, .2, 1);
+}
+#pause .switch:checked { background: rgba(255, 255, 255, 0.85); }
+#pause .switch:checked::after { transform: translateX(18px); background: #2b3140; }
+
+#pause .btns {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 18px 20px 20px;
+}
+#pause .btn {
+  height: 44px; border: 0; border-radius: 12px; cursor: pointer;
+  font: 550 15px/20px 'Inter Variable', 'Inter', system-ui, sans-serif; letter-spacing: -0.012em; color: #fff;
+  background: rgba(255, 255, 255, 0.14); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.22);
+  transition: background 0.15s, transform 0.1s;
+}
+#pause .btn:hover { background: rgba(255, 255, 255, 0.22); }
+#pause .btn:active { transform: scale(0.98); }
+#pause .btn.primary { grid-column: 1 / -1; color: #1c1f26; background: rgba(255, 255, 255, 0.92); box-shadow: none; }
+#pause .btn.primary:hover { background: #fff; }
+#pause :focus-visible { outline: 2px solid rgba(255, 255, 255, 0.8); outline-offset: 2px; }
+body.shot #gear, body.shot #pause { display: none; }

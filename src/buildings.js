@@ -8,13 +8,13 @@
 //          roofs and trim, and the whole campus stays a few dozen draw calls.
 import * as THREE from 'three';
 
-export const KIND = { PLAIN: 0, BRICK_WIN: 1, WALL_WIN: 2, GLASS: 3, ROOF: 4, TRIM: 5, BRICK: 6, FLAT_ROOF: 7 };
+export const KIND = { PLAIN: 0, BRICK_WIN: 1, WALL_WIN: 2, GLASS: 3, ROOF: 4, TRIM: 5, BRICK: 6, FLAT_ROOF: 7, TERRACE: 8, BRICK_WIN_NS: 9, TERRACE_TALL: 10 };
 
-const BRICKS = ['#9c4a35', '#a3533b', '#954534', '#a85a40', '#8f4331', '#9f4f3a'];
-const STONES = ['#d8cfbf', '#cfc5b2', '#e0d9cb', '#c9c0b0'];
-const SLATE = '#4b4f55';
+export const BRICKS = ['#b35a3d', '#b8603f', '#a8533a', '#bd6644', '#a24f37', '#b05a3e'];
+const STONES = ['#e6d9bb', '#ddd0b2', '#ece2c8', '#d8cbad'];
+const SLATE = '#55606f';
 const FLAT = '#8e8d88';
-const WHITE = '#e6e1d6';
+export const WHITE = '#f4efe2';
 
 const tmpC = new THREE.Color();
 function colorOf(v, fallback) {
@@ -54,7 +54,7 @@ export function pointInRing(x, z, p) {
 }
 
 /** Minimum-area oriented bounding box over the polygon's edge directions. */
-function obb(p) {
+export function obb(p) {
   let best = null;
   const n = p.length / 2;
   for (let i = 0; i < n; i++) {
@@ -82,7 +82,7 @@ function obb(p) {
 }
 
 /** Ring offset outward by d (miter, clamped). Returns new flat array. */
-function offsetRing(p, d, ccwSign) {
+export function offsetRing(p, d, ccwSign) {
   const n = p.length / 2, out = new Array(p.length);
   for (let i = 0; i < n; i++) {
     const h = (i + n - 1) % n, j = (i + 1) % n;
@@ -96,7 +96,7 @@ function offsetRing(p, d, ccwSign) {
   }
   return out;
 }
-function edgeNormal(p, i, j, s) {
+export function edgeNormal(p, i, j, s) {
   const dx = p[j * 2] - p[i * 2], dz = p[j * 2 + 1] - p[i * 2 + 1];
   const L = Math.hypot(dx, dz) || 1;
   return s > 0 ? [dz / L, -dx / L] : [-dz / L, dx / L];
@@ -152,7 +152,7 @@ export class Mesher {
 
 // ---------------- building pieces ----------------
 /** Vertical walls around ring p from y0 to y1 (smooth normals where the corner is shallow). */
-function walls(m, p, y0, y1, col, kind, ground, eave, smoothDeg = 28) {
+export function walls(m, p, y0, y1, col, kind, ground, eave, smoothDeg = 28, edgeKind = null) {
   const n = p.length / 2;
   const s = Math.sign(ringArea(p)) || 1;
   const en = [];
@@ -181,13 +181,13 @@ function walls(m, p, y0, y1, col, kind, ground, eave, smoothDeg = 28) {
       [bx, yB0, bz, nb[0], 0, nb[1], L, yB0 - ground],
       [bx, yB1, bz, nb[0], 0, nb[1], L, yB1 - ground],
       [ax, yA1, az, na[0], 0, na[1], 0, yA1 - ground],
-      col, L, eave, kind,
+      col, L, eave, edgeKind ? edgeKind(ax, az, bx, bz) : kind,
     );
   }
 }
 
 /** Horizontal polygon cap (triangulated) at height y facing up (dir 1) or down (-1). */
-function cap(m, p, y, col, kind, dir = 1) {
+export function cap(m, p, y, col, kind, dir = 1) {
   const contour = [];
   for (let i = 0; i < p.length; i += 2) contour.push(new THREE.Vector2(p[i], p[i + 1]));
   let tris;
@@ -199,7 +199,7 @@ function cap(m, p, y, col, kind, dir = 1) {
 }
 
 /** Horizontal strip between ring a and ring b (same vertex count) at height y. */
-function strip(m, a, b, y, col, kind, dir) {
+export function strip(m, a, b, y, col, kind, dir) {
   const n = a.length / 2;
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
@@ -220,7 +220,7 @@ export function box(m, cx, y0, cz, ux, uz, len, h, dep, col, kind) {
 }
 
 /** Pitched roof on an oriented box. Returns ridge height above eave. */
-function pitchedRoof(m, o, E, rh, shape, roofCol, gableCol, gableKind, over = 0.35) {
+export function pitchedRoof(m, o, E, rh, shape, roofCol, gableCol, gableKind, over = 0.35) {
   const { cx, cz, ux, uz } = o;
   let { hu, hv } = o;
   const vx = -uz, vz = ux;
@@ -313,7 +313,7 @@ function dome(m, p, E, rh, col) {
 }
 
 /** A Tuscan column: shaft + square plinth + capital. */
-function column(m, x, z, yBase, yTop, r, col) {
+export function column(m, x, z, yBase, yTop, r, col) {
   const SEG = 10, ring = [];
   for (let i = 0; i < SEG; i++) ring.push(x + Math.cos((i / SEG) * Math.PI * 2) * r, z + Math.sin((i / SEG) * Math.PI * 2) * r);
   walls(m, ring, yBase + 0.28, yTop - 0.3, col, KIND.TRIM, yBase, 0, 50);
@@ -529,8 +529,11 @@ export function buildBuildings(data, terrain, bucket) {
 
   // ---- brick garden walls (barrier=wall), including Jefferson's serpentine walls ----
   const brick = new THREE.Color(BRICKS[2]);
+  const granite = new THREE.Color(0x6f6d6a);
   for (const w of data.walls || []) {
-    const p = w.p, th = 0.32;
+    const stone = w.mat === 'stone';
+    const p = w.p, th = stone ? 0.7 : 0.32;
+    const wc = stone ? granite : brick, wk = stone ? KIND.PLAIN : KIND.BRICK;
     for (let i = 0; i + 3 < p.length; i += 2) {
       const ax = p[i], az = p[i + 1], bx = p[i + 2], bz = p[i + 3];
       const L = Math.hypot(bx - ax, bz - az);
@@ -541,12 +544,12 @@ export function buildBuildings(data, terrain, bucket) {
       const yb = (x, z) => (Math.abs(x - ax) + Math.abs(z - az) < Math.abs(x - bx) + Math.abs(z - bz) ? gA : gB) - 0.4;
       const yt = (x, z) => yb(x, z) + 0.4 + w.h;
       const mm = bucket((ax + bx) / 2, (az + bz) / 2);
-      walls(mm, ring, yb, yt, brick, KIND.BRICK, Math.min(gA, gB), 0, 60);
+      walls(mm, ring, yb, yt, wc, wk, Math.min(gA, gB), 0, 60);
       // brick cap
       mm.quad(
         [ring[0], yt(ring[0], ring[1]), ring[1], 0, 1, 0, 0, 0], [ring[2], yt(ring[2], ring[3]), ring[3], 0, 1, 0, 0, 0],
         [ring[4], yt(ring[4], ring[5]), ring[5], 0, 1, 0, 0, 0], [ring[6], yt(ring[6], ring[7]), ring[7], 0, 1, 0, 0, 0],
-        brick, 0, 0, KIND.BRICK,
+        wc, 0, 0, wk,
       );
       const xs = [ring[0], ring[2], ring[4], ring[6]], zs = [ring[1], ring[3], ring[5], ring[7]];
       colliders.push({ p: ring, h: Math.max(gA, gB) + w.h, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) });
