@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#232d4b" />
+    <title>UVA Simulator</title>
+    <link rel="preload" href="/data/uva-world.json" as="fetch" crossorigin />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+
+    <div id="hud">
+      <div id="map-wrap">
+        <canvas id="minimap"></canvas>
+        <div id="place">Central Grounds</div>
+        <div id="sub">University of Virginia</div>
+      </div>
+      <div id="time-wrap">
+        <div id="clock">--:--</div>
+        <div id="weather">Charlottesville, VA</div>
+      </div>
+      <div id="fps"></div>
+      <div id="help">
+        <h3>Controls</h3>
+        <dl>
+          <dt>WASD</dt><dd>Move</dd>
+          <dt>Shift</dt><dd>Sprint</dd>
+          <dt>Space</dt><dd>Jump</dd>
+          <dt>Mouse</dt><dd>Look · wheel to zoom</dd>
+          <dt>V</dt><dd>First person</dd>
+          <dt>Q</dt><dd>Swap shoulder</dd>
+          <dt>Y</dt><dd>Minimap north-up</dd>
+          <dt>`</dt><dd>Show FPS</dd>
+          <dt>H</dt><dd>Toggle this panel</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div id="overlay">
+      <div class="card">
+        <div class="eyebrow">Wahoowa</div>
+        <h1>UVA Simulator</h1>
+        <p>Walk the Lawn, the Range, and the Corner.</p>
+        <button id="play">Click to play</button>
+        <p class="hint">WASD to move · Mouse to look · H for controls · Esc to pause</p>
+      </div>
+    </div>
+
+    <div id="loading">
+      <div class="spinner"></div>
+      <div id="loading-status">Loading…</div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
