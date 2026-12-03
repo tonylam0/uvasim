@@ -6,6 +6,7 @@ import { Terrain } from './terrain.js';
 import { buildGroundMap } from './groundmap.js';
 import { Collider } from './collision.js';
 import { Player } from './player.js';
+import { loadCharacterModel } from './character-model.js';
 import { Minimap } from './minimap.js';
 import { Sky } from './sky.js';
 import { project } from './geo.js';
@@ -15,6 +16,7 @@ import { EffectComposer, RenderPass, EffectPass, SMAAEffect, ToneMappingEffect, 
 import { N8AOPostPass } from 'n8ao';
 import { GisDebug } from './debug/gisdebug.js';
 import { applyStyle, StyleGradeEffect, AtmosphereEffect } from './style/stylize.js';
+import { Dust } from './fx.js';
 
 applyStyle(); // before any material compiles
 const $ = (id) => document.getElementById(id);
@@ -80,6 +82,7 @@ if (gis && params.has('gis')) gis.toggle(true);
 const grass = buildGrass(scene, terrain, groundMap);
 const collider = new Collider(world.colliders);
 const player = new Player(scene, collider, terrain);
+loadCharacterModel(player, params.get('model') ?? '/models/character.glb'); // procedural avatar until (unless) it loads
 const minimap = new Minimap($('minimap'), groundMap);
 
 
@@ -89,6 +92,7 @@ const [pa, pb, rot] = [lm('Pavillion VII') || lm('Pavilion VII/Colonnade Club'),
 const spawn = pa && pb ? { x: (pa.x + pb.x) / 2, z: (pa.z + pb.z) / 2 } : project(38.0342, -78.5034);
 const face = rot ? Math.atan2(-(rot.x - spawn.x), -(rot.z - spawn.z)) : 0;
 player.spawn(spawn.x, spawn.z, face);
+const dust = new Dust(scene); // sprint footfall puffs
 
 // Image-based light from the sky dome (clouds included), refreshed as the sky changes.
 sky.attachEnvironment(renderer, scene);
@@ -230,7 +234,15 @@ const desired = new THREE.Vector3();
 const look = new THREE.Vector3();
 let armLen = camDist;
 
+// Sprint feel: the lens widens and the arm pulls in a little with the sprint; each hard
+// footfall dips the camera a touch (eased, never a shake).
+const BASE_FOV = 50;
+let camKick = 0;
 function updateCamera(dt) {
+  const w = player.sprintAmount;
+  const fov = BASE_FOV + 8 * w;
+  if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  camKick *= Math.exp(-14 * dt);
   // Smoothly follow the player's head (critically-damped-ish exponential).
   const follow = 1 - Math.exp(-18 * dt);
   look.set(player.pos.x, player.pos.y + 1.45, player.pos.z);
@@ -249,8 +261,9 @@ function updateCamera(dt) {
   // Spring arm: march outward and stop before entering a building.
   const ox = sy * cp, oy = sp, oz = cy * cp;
   const sx = cy * shoulder, sz = -sy * shoulder; // shoulder offset (camera-right)
-  let allowed = camDist;
-  for (let d = 0.6; d <= camDist; d += 0.35) {
+  const reach = camDist * (1 - 0.1 * w);
+  let allowed = reach;
+  for (let d = 0.6; d <= reach; d += 0.35) {
     const x = camTarget.x + ox * d + sx, y = camTarget.y + oy * d, z = camTarget.z + oz * d + sz;
     if (y < terrain.heightAt(x, z) + 0.3 || collider.blocked(x, z, y)) { allowed = Math.max(0.6, d - 0.4); break; }
   }
@@ -259,6 +272,7 @@ function updateCamera(dt) {
   desired.set(camTarget.x + ox * armLen + sx, camTarget.y + oy * armLen, camTarget.z + oz * armLen + sz);
   desired.y = Math.max(desired.y, terrain.heightAt(desired.x, desired.z) + 0.4);
   camPos.copy(desired);
+  camPos.y -= camKick;
   camera.position.copy(camPos);
   camera.lookAt(camTarget.x + sx, camTarget.y, camTarget.z + sz);
 }
@@ -341,6 +355,13 @@ renderer.setAnimationLoop(() => {
 
   player.update(dt, input, camYaw);
   input.jumpPressed = false;
+  // footfalls -> dust puffs (sprint and skids only) and a small camera dip
+  const fdx = -Math.sin(player.facing), fdz = -Math.cos(player.facing);
+  for (const f of player.footfalls) {
+    if (f.strength > 0.2) dust.puff(f.x, f.y, f.z, f.strength, fdx, fdz);
+    camKick = Math.max(camKick, 0.022 * Math.min(f.strength, 1));
+  }
+  player.footfalls.length = 0;
   if (shotCam) {
     // heights are relative to the terrain under each point
     camera.position.set(shotCam[0], terrain.heightAt(shotCam[0], shotCam[2]) + shotCam[1], shotCam[2]);
@@ -366,6 +387,7 @@ renderer.setAnimationLoop(() => {
   minimap.draw(player.pos.x, player.pos.z, camYaw, player.facing);
   gis?.update(player.pos.x, player.pos.z);
   atmos.sync(camera, sky.sunDir, scene.fog.color, sun.color);
+  dust.update(dt, camera, renderer);
   composer.render(dt);
   updateHud(dt, frameMs);
   adaptQuality(dt, frameMs);

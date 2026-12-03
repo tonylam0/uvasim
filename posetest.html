@@ -1,0 +1,53 @@
+<!doctype html><html><body style="margin:0;background:#888"><canvas id="c" width="1600" height="900"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { Player } from '/src/player.js';
+const q = new URLSearchParams(location.search);
+const mode = q.get('mode') || 'turn';
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), preserveDrawingBuffer: true, antialias: true });
+r.shadowMap.enabled = true;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#a9bccc');
+scene.add(new THREE.HemisphereLight(0xffffff, 0x667755, 1.5));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(3, 6, -4); sun.castShadow = true; scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x8a9a6a }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+for (let i = -150; i < 150; i += 2) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.01, 0.6), new THREE.MeshBasicMaterial({ color: 0x555555 })); m.position.set(0.8, 0.005, i); scene.add(m); }
+const p = new Player(scene, { resolve() {}, floorAt() { return -Infinity; }, blocked() { return false; } }, { heightAt() { return 0; } });
+p.spawn(0, 0, 0);
+const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 500);
+const dt = 1 / 60;
+const step = (n, inp) => { for (let i = 0; i < n; i++) p.update(dt, inp, 0); };
+r.setScissorTest(true);
+const view = (k, cols, rows, row, eye, look) => {
+  const W = 1600 / cols, H = 900 / rows;
+  cam.aspect = W / H; cam.updateProjectionMatrix();
+  cam.position.copy(eye); cam.lookAt(look);
+  r.setViewport(k * W, (rows - 1 - row) * H, W, H); r.setScissor(k * W, (rows - 1 - row) * H, W, H);
+  r.render(scene, cam);
+};
+if (mode === 'turn') {
+  step(60, { x: 0, z: 0, sprint: false });
+  const P = p.pos, c = new THREE.Vector3(P.x, 0.9, P.z);
+  [[0, -4.2], [3, -3], [4.2, 0], [0, 4.2]].forEach(([x, z], k) => view(k, 4, 1, 0, new THREE.Vector3(P.x + x, 1.0, P.z + z), c));
+} else if (mode === 'face') {
+  step(60, { x: 0, z: 0, sprint: false });
+  const P = p.pos;
+  view(0, 2, 1, 0, new THREE.Vector3(P.x + 0.25, 1.65, P.z - 1.0), new THREE.Vector3(P.x, 1.58, P.z));
+  view(1, 2, 1, 0, new THREE.Vector3(P.x - 0.8, 1.7, P.z + 0.6), new THREE.Vector3(P.x, 1.5, P.z));
+} else if (mode === 'grid') {
+  [false, true].forEach((sprint, ri) => {
+    p.spawn(0, 0, 0); p.vel.set(0, 0, 0); p.phase = 0;
+    step(180, { x: 0, z: -1, sprint });
+    const per = (sprint ? 3.6 : 2.4) / p.speed / 6;
+    for (let k = 0; k < 6; k++) {
+      step(Math.max(1, Math.round(per / dt)), { x: 0, z: -1, sprint });
+      view(k, 6, 2, ri, new THREE.Vector3(p.pos.x + 5.5, 1.0, p.pos.z + (k % 2 ? 2.5 : 0)), new THREE.Vector3(p.pos.x, 0.9, p.pos.z));
+    }
+  });
+} else if (mode === 'run') {
+  step(150, { x: 0, z: -1, sprint: true });
+  const P = p.pos;
+  view(0, 2, 1, 0, new THREE.Vector3(P.x + 2.6, 1.6, P.z - 2.2), new THREE.Vector3(P.x, 1.0, P.z));
+  view(1, 2, 1, 0, new THREE.Vector3(P.x + 2.2, 2.0, P.z + 3.5), new THREE.Vector3(P.x, 1.0, P.z));
+}
+</script></body></html>
