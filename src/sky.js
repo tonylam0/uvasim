@@ -23,12 +23,12 @@ export function sunPosition(date = new Date()) {
   return { alt, az }; // az: 0 = north, clockwise
 }
 
-const DAY = { top: new THREE.Color(0x4a97e2), horizon: new THREE.Color(0xdcebee) }; // pale, slightly warm haze at the horizon
+const DAY = { top: new THREE.Color(0x3583e0), horizon: new THREE.Color(0xa6d6f4) }; // blue zenith over a clear, bright horizon
 const DUSK = { top: new THREE.Color(0x3a4f86), horizon: new THREE.Color(0xf2a774) };
 const WHITE = new THREE.Color(0xffffff);
 const GREY = new THREE.Color();
 // golden hour, after shader packs: violet-blue zenith over a peach horizon
-const GOLD = { top: new THREE.Color(0x6577cf), horizon: new THREE.Color(0xf8c49c) };
+const GOLD = { top: new THREE.Color(0x6a86c8), horizon: new THREE.Color(0xffa24f) };
 const NIGHT = { top: new THREE.Color(0x0b1430), horizon: new THREE.Color(0x26355c) };
 
 export class Sky {
@@ -36,6 +36,7 @@ export class Sky {
     this.uniforms = {
       top: { value: DAY.top.clone() },
       horizon: { value: DAY.horizon.clone() },
+      horizonAway: { value: DAY.horizon.clone() }, // horizon opposite the sun, kept clear of golden-hour warmth
       sunDir: { value: new THREE.Vector3(0, 1, 0) },
       cover: { value: 0.2 }, // cloud cover 0..1
       cloudCol: { value: new THREE.Color(0xffffff) },
@@ -57,7 +58,7 @@ export class Sky {
           gl_Position = p.xyww; // pin to far plane
         }`,
       fragmentShader: /* glsl */ `
-        uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; uniform vec3 cloudCol;
+        uniform vec3 top; uniform vec3 horizon; uniform vec3 horizonAway; uniform vec3 sunDir; uniform vec3 cloudCol;
         uniform vec2 cloudOff; uniform float cover; uniform float night; uniform float flash; uniform vec3 glow;
         varying vec3 vDir;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -75,8 +76,10 @@ export class Sky {
         void main() {
           vec3 d = normalize(vDir);
           float h = max(d.y, 0.0);
-          vec3 col = mix(horizon, top, pow(h, 0.55));
           float s = max(dot(d, sunDir), 0.0);
+          float toward = dot(normalize(d.xz + vec2(1e-5, 0.0)), normalize(sunDir.xz + vec2(1e-5, 0.0))) * 0.5 + 0.5;
+          // on the sun side the warm band climbs higher before the blue takes over
+          vec3 col = mix(mix(horizonAway, horizon, toward * toward), top, pow(h, 0.45 + 0.5 * toward * toward));
           float clear = 1.0 - cover;
           // stars: one jittered point per cell of a grid on the sphere
           if (night > 0.01 && d.y > 0.0) {
@@ -88,7 +91,7 @@ export class Sky {
           }
           // sun disc + glow, hidden behind cloud
           // warm in-scatter around the sun, strongest at the horizon, then halo and disc
-          col = mix(col, glow * 1.08, pow(s, 3.0) * (1.0 - h) * 0.55);
+          col = mix(col, glow * 1.08, pow(s, 2.0) * (1.0 - 0.6 * h) * 0.65);
           col += glow * (pow(s, 5.0) * 0.16 + pow(s, 60.0) * 0.22);
           col += vec3(1.0, 0.93, 0.78) * pow(s, 1600.0) * 5.0 * clear;
           // clouds: fbm on a plane above the camera
@@ -165,7 +168,8 @@ export class Sky {
     hz.copy(NIGHT.horizon).lerp(DAY.horizon, day).lerp(DUSK.horizon, Math.max(dusk, 0) * 0.75);
     const warm = 1 - THREE.MathUtils.smoothstep(a, 6, 42); // golden-hour amount
     this.warm = warm;
-    t.lerp(GOLD.top, warm * 0.5);
+    const away = this.uniforms.horizonAway.value.copy(hz).lerp(GOLD.horizon, warm * 0.3);
+    t.lerp(GOLD.top, warm * 0.35);
     hz.lerp(GOLD.horizon, warm * 0.8);
     const w = this.weather, cover = w.cloud;
     // overcast: pull sky toward grey, darker when it is raining
@@ -173,7 +177,11 @@ export class Sky {
     GREY.setRGB(0.52, 0.56, 0.6).multiplyScalar(0.25 + 0.75 * day);
     t.lerp(GREY, gloom);
     hz.lerp(GREY, gloom * 0.8);
+    away.lerp(GREY, gloom * 0.8);
+    // haze takes the horizon's colour so distance melts into the sky: gold toward the sun,
+    // softer and cooler away from it (the post pass blends the two by view direction)
     this.scene.fog.color.copy(hz);
+    this.hazeAway = away;
     // fog distance: clear 120..900 m, thick fog 12..160 m
     // aerial perspective: distance turns soft blue early, like a painted backdrop
     this.scene.fog.near = THREE.MathUtils.lerp(70, 12, w.fog);
@@ -207,9 +215,9 @@ export class Sky {
     const sunDim = 1 - 0.75 * cover * cover;
     this.sun.intensity = (0.25 + 3.6 * day) * sunDim;
     // warm gold sunlight, deepening to orange as the sun drops
-    this.sun.color.setHSL(0.1 - 0.035 * warm, Math.min(1, 0.6 * (1 - day) + 0.32 + 0.5 * warm), 0.62 + 0.27 * day - 0.1 * warm);
-    this.sun.intensity *= 1 + 0.25 * warm;
-    u.glow.value.copy(this.sun.color).lerp(GOLD.horizon, 0.35);
+    this.sun.color.setHSL(0.1 - 0.035 * warm, Math.min(1, 0.6 * (1 - day) + 0.32 + 0.6 * warm), 0.62 + 0.27 * day - 0.18 * warm);
+    this.sun.intensity *= 1 + 0.45 * warm;
+    u.glow.value.copy(this.sun.color).lerp(GOLD.horizon, 0.6);
     this.hemi.intensity = ((0.55 + 0.75 * day) * (1 - 0.15 * cover)) * (this.hemiScale ?? 1) + flash * 2.5;
     this.night = 1 - THREE.MathUtils.smoothstep(a, -8, 2);
     if (this.pmrem) {

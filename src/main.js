@@ -113,10 +113,10 @@ const atmos = new AtmosphereEffect();
 if (sky.postAtmosphere) composer.addPass(new EffectPass(camera, atmos));
 composer.addPass(new EffectPass(camera,
   // soft, wide glow on the brightest sky and sunlit stone only (BotW haze), never on foliage
-  new BloomEffect({ intensity: 0.4, luminanceThreshold: 0.9, luminanceSmoothing: 0.35, mipmapBlur: true, radius: 0.85 }),
+  new BloomEffect({ intensity: 0.55, luminanceThreshold: 0.8, luminanceSmoothing: 0.4, mipmapBlur: true, radius: 0.9 }),
   toneMap,
-  new BrightnessContrastEffect({ contrast: 0.06 }),
-  new HueSaturationEffect({ saturation: -0.04 }),
+  new BrightnessContrastEffect({ contrast: 0.08 }),
+  new HueSaturationEffect({ saturation: 0.03 }),
   new StyleGradeEffect({ strength: params.has('nostyle') ? 0 : 1 }),
 ));
 composer.addPass(new EffectPass(camera, new SMAAEffect()));
@@ -386,7 +386,7 @@ renderer.setAnimationLoop(() => {
 
   minimap.draw(player.pos.x, player.pos.z, camYaw, player.facing);
   gis?.update(player.pos.x, player.pos.z);
-  atmos.sync(camera, sky.sunDir, scene.fog.color, sun.color);
+  atmos.sync(camera, sky.sunDir, scene.fog.color, sky.hazeAway, sun.color, player.pos.y);
   dust.update(dt, camera, renderer);
   composer.render(dt);
   updateHud(dt, frameMs);

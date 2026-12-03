@@ -29,12 +29,13 @@ uniform float strength;
 void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
   vec3 c = inputColor.rgb;
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  vec3 g = c * mix(vec3(0.94, 0.94, 1.09), vec3(1.07, 1.0, 0.88), smoothstep(0.06, 0.62, l));
+  // split tone: soft blue-violet shadows, amber highlights (warm key light, cool fill)
+  vec3 g = c * mix(vec3(0.95, 0.95, 1.07), vec3(1.1, 1.0, 0.82), smoothstep(0.06, 0.62, l));
   float mx = max(g.r, max(g.g, g.b)), mn = min(g.r, min(g.g, g.b));
   float sat = (mx - mn) / (mx + 1e-4);
   float lg = dot(g, vec3(0.2126, 0.7152, 0.0722));
-  g = mix(vec3(lg), g, 1.0 + 0.14 * (1.0 - sat));
-  g = mix(vec3(lg), g, 1.0 - 0.12 * smoothstep(0.55, 0.95, sat)); // tame neon greens
+  g = mix(vec3(lg), g, 1.0 + 0.2 * (1.0 - sat));
+  g = mix(vec3(lg), g, 1.0 - 0.1 * smoothstep(0.55, 0.95, sat)); // tame neon greens
   g = mix(g, smoothstep(0.0, 1.0, g), 0.18); // gentle S-curve
   vec2 q = uv - 0.5;
   g *= 1.0 - 0.32 * dot(q, q);
@@ -56,8 +57,9 @@ export class StyleGradeEffect extends Effect {
 //    and roof lines turn into god rays. Jittered per pixel to hide banding.
 const ATMOS = /* glsl */ `
 uniform mat4 uProjInv; uniform mat4 uViewInv;
-uniform vec3 uSunDir; uniform vec3 uHaze; uniform vec3 uSunCol;
+uniform vec3 uSunDir; uniform vec3 uHaze; uniform vec3 uHazeAway; uniform vec3 uSunCol;
 uniform vec2 uSunUV; uniform float uRays; uniform float uDensity; uniform float uScatter;
+uniform float uFloor; uniform float uFalloff;
 float ahash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
   vec3 c = inputColor.rgb;
@@ -65,12 +67,16 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   vp /= vp.w;
   vec3 dir = normalize((uViewInv * vec4(vp.xyz, 0.0)).xyz);
   float mu = max(dot(dir, uSunDir), 0.0);
-  float lobe = pow(mu, 5.0) * 0.55 + pow(mu, 32.0) * 0.6;
+  float lobe = pow(mu, 4.0) * 0.7 + pow(mu, 24.0) * 0.7;
   if (depth < 0.99999) {
     float dist = length(vp.xyz);
-    // haze thins with height of the ray (looking down from a roof stays clearer)
-    float f = (1.0 - exp(-dist * uDensity)) * mix(1.0, 0.55, clamp(-dir.y * 2.0, 0.0, 1.0));
-    vec3 fogC = uHaze + uSunCol * lobe * uScatter;
+    // exponential height fog: thick in the low air over the Grounds, thinning with altitude
+    float h0 = max(uViewInv[3].y - uFloor, 0.0);
+    float kdy = max(uFalloff * dir.y * dist, -6.0);
+    float line = abs(kdy) > 1e-3 ? (1.0 - exp(-kdy)) / kdy : 1.0;
+    float f = 1.0 - exp(-uDensity * dist * exp(-uFalloff * h0) * line);
+    float toward = dot(normalize(dir.xz + vec2(1e-5, 0.0)), normalize(uSunDir.xz + vec2(1e-5, 0.0))) * 0.5 + 0.5;
+    vec3 fogC = mix(uHazeAway, uHaze, toward * toward) + uSunCol * lobe * uScatter;
     c = mix(c, fogC, f);
   }
   if (uRays > 0.001) {
@@ -96,7 +102,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   outputColor = vec4(c, inputColor.a);
 }`;
 export class AtmosphereEffect extends Effect {
-  constructor({ density = 1 / 700, rays = 1.5, scatter = 0.8 } = {}) {
+  constructor({ density = 1 / 650, falloff = 1 / 90, rays = 2.2, scatter = 1.1 } = {}) {
     super('AtmosphereEffect', ATMOS, {
       attributes: EffectAttribute.DEPTH,
       uniforms: new Map([
@@ -104,20 +110,23 @@ export class AtmosphereEffect extends Effect {
         ['uSunDir', new THREE.Uniform(new THREE.Vector3(0, 1, 0))], ['uHaze', new THREE.Uniform(new THREE.Color())],
         ['uSunCol', new THREE.Uniform(new THREE.Color())], ['uSunUV', new THREE.Uniform(new THREE.Vector2(0.5, 0.5))],
         ['uRays', new THREE.Uniform(0)], ['uDensity', new THREE.Uniform(density)], ['uScatter', new THREE.Uniform(scatter)],
+        ['uHazeAway', new THREE.Uniform(new THREE.Color())], ['uFloor', new THREE.Uniform(0)], ['uFalloff', new THREE.Uniform(falloff)],
       ]),
     });
     this.raysMax = rays;
     this._v = new THREE.Vector3();
     this._f = new THREE.Vector3();
   }
-  /** Per frame: camera matrices, sun direction (world), haze and sun colours. */
-  sync(camera, sunDir, haze, sunCol) {
+  /** Per frame: camera matrices, sun direction (world), haze toward/away from the sun, sun colour, ground height under the fog. */
+  sync(camera, sunDir, haze, hazeAway, sunCol, floor) {
     camera.updateMatrixWorld();
     const u = this.uniforms;
     u.get('uProjInv').value.copy(camera.projectionMatrixInverse);
     u.get('uViewInv').value.copy(camera.matrixWorld);
     u.get('uSunDir').value.copy(sunDir);
     u.get('uHaze').value.copy(haze);
+    u.get('uHazeAway').value.copy(hazeAway);
+    u.get('uFloor').value = floor;
     u.get('uSunCol').value.copy(sunCol);
     // sun on screen: shafts fade out as the sun leaves the view or drops behind the camera
     const v = this._v.copy(camera.position).addScaledVector(sunDir, 1000).project(camera);
