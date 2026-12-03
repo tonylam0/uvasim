@@ -4,7 +4,7 @@
 // vertex shader wraps each blade into the tile centred on the camera, so blades stay
 // fixed in the world while the patch follows you. Height comes from a float texture
 // of the terrain (manual bilinear), placement from the ground mask (lawns only),
-// and colour from the painted ground map under each blade, so blades blend into the
+// and colour from the lawn tint map under each blade, so blades blend into the
 // ground seamlessly. Built on MeshStandardMaterial: real sun, shadows and fog for free.
 import * as THREE from 'three';
 import { shared } from './materials.js';
@@ -46,7 +46,9 @@ export function buildGrass(scene, terrain, groundMap) {
     uTime: shared.time,
     hTex: { value: hTex },
     maskTex: { value: groundMap.maskTexture },
-    colTex: { value: groundMap.texture },
+    colTex: { value: groundMap.tintTexture },
+    surfA: { value: groundMap.core().surfA },
+    coreBox: { value: groundMap.core().box },
     uTerr: { value: new THREE.Vector4(terrain.x0, terrain.z0, terrain.dx, terrain.dz) },
     uTerrSize: { value: new THREE.Vector2(terrain.cols, terrain.rows) },
     uGround: { value: new THREE.Vector4(groundMap.ox, groundMap.oz, groundMap.widthM, groundMap.heightM) },
@@ -61,8 +63,8 @@ export function buildGrass(scene, terrain, groundMap) {
       .replace('#include <common>', `#include <common>
         attribute vec4 seed;
         uniform vec2 uCam; uniform float uTime;
-        uniform sampler2D hTex, maskTex, colTex;
-        uniform vec4 uTerr, uGround; uniform vec2 uTerrSize;
+        uniform sampler2D hTex, maskTex, colTex, surfA;
+        uniform vec4 uTerr, uGround, coreBox; uniform vec2 uTerrSize;
         varying vec3 vGrass;
         float terrainH(vec2 w) {
           vec2 g = clamp((w - uTerr.xy) / uTerr.zw, vec2(0.0), uTerrSize - 1.001);
@@ -79,6 +81,9 @@ export function buildGrass(scene, terrain, groundMap) {
         vec2 guv = (wp - uGround.xy) / uGround.zw;
         guv.y = 1.0 - guv.y;
         float grass = texture2D(maskTex, guv).r;
+        // study area: the crisp lawn channel (blades stop at the walk's edge)
+        vec2 cuv = (wp - coreBox.xy) / coreBox.zw;
+        if (min(cuv.x, cuv.y) > 0.003 && max(cuv.x, cuv.y) < 0.997) grass = smoothstep(0.5, 0.62, texture2D(surfA, cuv).r);
         float fade = 1.0 - smoothstep(${RADIUS * 0.55}, ${RADIUS}.0, dist);
         float keep = step(seed.z, grass * 1.15 - 0.1) * fade;
         float hgt = (0.16 + 0.24 * seed.w * seed.w) * keep;
@@ -104,7 +109,7 @@ export function buildGrass(scene, terrain, groundMap) {
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); // both faces lit as the ground (world up)')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular = vec3(0.0); reflectedLight.indirectSpecular = vec3(0.0);');
   };
-  mat.customProgramCacheKey = () => 'uvasim-grass-v4';
+  mat.customProgramCacheKey = () => 'uvasim-grass-v5';
 
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;

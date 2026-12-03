@@ -13,7 +13,7 @@
 
     <div id="hud">
       <div id="map-wrap">
-        <canvas id="minimap"></canvas>
+        <canvas id="minimap" title="Open map (M)"></canvas>
         <div id="place">Central Grounds</div>
         <div id="sub">University of Virginia</div>
       </div>
@@ -32,6 +32,7 @@
           <dt>Mouse</dt><dd>Look · wheel to zoom</dd>
           <dt>V</dt><dd>First person</dd>
           <dt>Q</dt><dd>Swap shoulder</dd>
+          <dt>M</dt><dd>Grounds map</dd>
           <dt>Y</dt><dd>Minimap north-up</dd>
           <dt>`</dt><dd>Show FPS</dd>
           <dt>H</dt><dd>Toggle this panel</dd>
@@ -70,6 +71,7 @@
           <section>
             <h3>World</h3>
             <div class="group">
+              <div class="row"><span>Grounds map</span><kbd>M</kbd></div>
               <div class="row"><span>Minimap north-up</span><kbd>Y</kbd></div>
               <div class="row"><span>Show FPS</span><kbd>`</kbd></div>
               <div class="row"><span>Controls panel</span><kbd>H</kbd></div>
@@ -91,19 +93,56 @@
       </div>
     </div>
 
+    <div id="fullmap" class="hidden" role="dialog" aria-modal="true" aria-label="Grounds map">
+      <canvas></canvas>
+      <header class="fm-bar">
+        <div class="fm-title">Grounds Map<span>University of Virginia</span></div>
+        <div class="fm-tools">
+          <button class="fm-btn fm-compare" title="Overlay the sim's own ground map">Compare</button>
+          <button class="fm-btn fm-me" title="Centre on you">Find me</button>
+          <button class="fm-btn fm-zoom" data-k="out" aria-label="Zoom out">−</button>
+          <button class="fm-btn fm-zoom" data-k="in" aria-label="Zoom in">+</button>
+          <button class="fm-btn fm-close" aria-label="Close map">✕</button>
+        </div>
+      </header>
+      <footer class="fm-foot">
+        <span class="fm-readout"></span>
+        <span>Map: UVA Facilities Management · GES campus basemap · <kbd>M</kbd> / <kbd>Esc</kbd> to close</span>
+      </footer>
+    </div>
+
     <div id="overlay">
-      <div class="card">
-        <div class="eyebrow">Wahoowa</div>
-        <h1>UVA Simulator</h1>
-        <p>Walk the Lawn, the Range, and the Corner. A sunny afternoon on Grounds.</p>
-        <button id="play">Click to play</button>
-        <p class="hint">WASD to move · Mouse to look · H for controls · Esc to pause</p>
+      <div class="panel welcome" role="dialog" aria-labelledby="welcome-title">
+        <header class="panel-head">
+          <h2 id="welcome-title">UVA Simulator</h2>
+          <p class="panel-sub">Walk the Lawn, the Range and the Corner. A sunny afternoon on Grounds.</p>
+        </header>
+        <div class="scroll">
+          <section>
+            <h3>Controls</h3>
+            <div class="group">
+              <div class="row"><span>Move</span><span class="combo"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></div>
+              <div class="row"><span>Look</span><kbd>Mouse</kbd></div>
+              <div class="row"><span>Grounds map</span><kbd>M</kbd></div>
+              <div class="row"><span>Pause</span><kbd>Esc</kbd></div>
+            </div>
+          </section>
+        </div>
+        <footer class="btns">
+          <button id="play" class="btn primary">Play</button>
+        </footer>
       </div>
     </div>
 
     <div id="loading">
-      <div class="spinner"></div>
-      <div id="loading-status">Loading…</div>
+      <div class="ld">
+        <div class="ld-lockup">
+          <img class="ld-logo" src="/logo.svg" alt="University of Virginia" />
+          <div class="ld-sim">Simulator</div>
+        </div>
+        <div class="ld-bar" role="progressbar" aria-label="Loading"><i id="loading-bar"></i></div>
+        <div id="loading-status">Loading…</div>
+      </div>
     </div>
 
     <script type="module" src="/src/main.js"></script>

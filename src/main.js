@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import '@fontsource-variable/inter';
+import '@fontsource/libre-caslon-text/400.css';
+import '@fontsource/libre-caslon-text/400-italic.css';
 import './style.css';
 import { buildWorld, pointInRing } from './world.js';
 import { Terrain } from './terrain.js';
@@ -8,6 +10,8 @@ import { Collider } from './collision.js';
 import { Player } from './player.js';
 import { loadCharacterModel } from './character-model.js';
 import { Minimap } from './minimap.js';
+import { FullMap } from './fullmap.js';
+import { OfficialMap } from './officialmap.js';
 import { Sky } from './sky.js';
 import { project } from './geo.js';
 import { buildGrass } from './grass.js';
@@ -58,22 +62,45 @@ sun.shadow.bias = -0.0003;
 sun.shadow.normalBias = 0.35;
 
 // ---------------- load world ----------------
-const setStatus = (t) => ($('loading-status').textContent = t);
+// status line + progress bar (p: 0..1)
+const setStatus = (t, p) => {
+  $('loading-status').textContent = t;
+  if (p != null) $('loading-bar').style.width = `${Math.round(p * 100)}%`;
+};
+// fetch with byte progress across several files (for the bar while downloading)
+async function fetchAll(urls, onProgress) {
+  const got = urls.map(() => 0), total = urls.map(() => 0);
+  const report = () => { const T = total.reduce((a, b) => a + b, 0); if (T) onProgress(got.reduce((a, b) => a + b, 0) / T); };
+  return Promise.all(urls.map(async (u, i) => {
+    if (!u) return null;
+    const r = await fetch(u);
+    total[i] = +r.headers.get('content-length') || 0;
+    if (!r.ok || !r.body || !total[i]) return r;
+    const reader = r.body.getReader(), parts = [];
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value); got[i] += value.length; report();
+    }
+    return new Response(new Blob(parts), { status: r.status, headers: r.headers });
+  }));
+}
 let data, terrain, area = null;
 try {
-  setStatus('Downloading Grounds…');
+  setStatus('Downloading Grounds…', 0.03);
   // Both files are fetched in parallel (index.html also preloads them).
   const AREA = params.get('area') ?? 'academical-village'; // ?area= (empty) turns the pipeline area off
-  const [w, t, a] = await Promise.all([fetch('/data/uva-world.json'), fetch('/data/uva-terrain.bin'), AREA ? fetch(`/data/areas/${AREA}.json`) : null]);
+  const [w, t, a] = await fetchAll(['/data/uva-world.json', '/data/uva-terrain.bin', AREA ? `/data/areas/${AREA}.json` : null],
+    (f) => setStatus('Downloading Grounds…', 0.03 + f * 0.5));
   if (!w.ok || !t.ok) throw new Error();
   [data, terrain, area] = await Promise.all([w.json(), t.arrayBuffer().then((b) => new Terrain(b)), a?.ok ? a.json() : null]);
 } catch {
   setStatus('Missing map data. Run `npm run fetch-osm && npm run fetch-terrain`, then reload.');
   throw new Error('missing public/data files');
 }
-setStatus('Raising buildings…');
+setStatus('Raising buildings…', 0.58);
 await new Promise((r) => setTimeout(r, 0)); // let the status paint
-const groundMap = buildGroundMap(data, terrain, renderer);
+const groundMap = buildGroundMap(data, terrain, renderer, area);
 // the world first: landmarks may level small pads (stair feet) before the mesh is built
 const world = buildWorld(data, scene, terrain, area, groundMap);
 const terrainChunks = terrain.build(scene, groundMap);
@@ -83,7 +110,9 @@ const grass = buildGrass(scene, terrain, groundMap);
 const collider = new Collider(world.colliders);
 const player = new Player(scene, collider, terrain);
 loadCharacterModel(player, params.get('model') ?? '/models/character.glb'); // procedural avatar until (unless) it loads
-const minimap = new Minimap($('minimap'), groundMap);
+const officialMap = new OfficialMap(); // UVA's campus map (scripts/render-uva-map.mjs)
+const minimap = new Minimap($('minimap'), groundMap, officialMap);
+const fullMap = new FullMap($('fullmap'), groundMap, officialMap);
 
 
 // Spawn on the Lawn between Pavilions VII and VIII, facing the Rotunda.
@@ -121,9 +150,10 @@ composer.addPass(new EffectPass(camera,
 ));
 composer.addPass(new EffectPass(camera, new SMAAEffect()));
 
-setStatus('Compiling shaders…');
+setStatus('Compiling shaders…', 0.85);
 if (params.has('shot')) renderer.compile(scene, camera); // headless: virtual time outruns async polling
 else await renderer.compileAsync(scene, camera);
+setStatus('Ready', 1);
 $('loading').classList.add('done');
 
 // ---------------- input ----------------
@@ -140,6 +170,11 @@ const settings = JSON.parse(localStorage.getItem('uvasim-settings') || '{"sens":
 
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
+  if (fullMap.isOpen) {
+    if (e.code === 'Escape' || e.code === 'KeyM') closeMap();
+    return;
+  }
+  if (e.code === 'KeyM' && started) { openMap(); return; }
   if (paused) {
     // Esc closes the menu (pointer lock itself already exited on the first Esc)
     if (e.code === 'Escape' && !$('pause').classList.contains('hidden')) resume();
@@ -185,10 +220,26 @@ document.addEventListener('pointerlockchange', () => {
     started = true;
     showPause(false);
     $('overlay').classList.add('hidden');
-  } else if (started && $('overlay').classList.contains('hidden')) {
+  } else if (started && $('overlay').classList.contains('hidden') && !fullMap.isOpen) {
     showPause(true);
   }
 });
+// Full Grounds map: opened from the minimap (click, when the cursor is free) or M.
+function openMap() {
+  if (fullMap.isOpen) return;
+  showPause(false);
+  paused = true; // no movement input while the map is up
+  keys.clear(); input.x = input.z = 0;
+  fullMap.open(player.pos.x, player.pos.z, player.facing);
+  if (locked) document.exitPointerLock(); // pointerlockchange skips the pause menu while the map is open
+}
+function closeMap() {
+  fullMap.close();
+  paused = false;
+  lock(); // M / ✕ count as a user gesture; Esc does not, so a click on the game re-locks
+}
+fullMap.onClose = closeMap;
+$('minimap').addEventListener('click', () => started && openMap());
 $('gear').addEventListener('click', () => {
   if (locked) document.exitPointerLock(); // pointerlockchange opens the menu
   else showPause($('pause').classList.contains('hidden'));

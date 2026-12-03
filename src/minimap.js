@@ -1,9 +1,9 @@
-// Circular minimap. Reuses the painted ground map canvas (see groundmap.js), so
-// there is no second map to render: each frame is one rotated, scaled drawImage.
+// Circular minimap. Shows UVA's official campus map (officialmap.js: level-0 tiles around the
+// player) over the sim's painted ground map (groundmap.js), which fills in off campus.
 const VIEW_RADIUS_M = 70;
 
 export class Minimap {
-  constructor(canvas, groundMap) {
+  constructor(canvas, groundMap, official) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.northUp = false;
@@ -12,7 +12,8 @@ export class Minimap {
     canvas.width = canvas.height = Math.round(size * this.dpr);
     this.size = size;
     this.gm = groundMap;
-    this.zoom = size / 2 / VIEW_RADIUS_M / groundMap.scale; // screen px per map px
+    this.ppm = size / 2 / VIEW_RADIUS_M; // screen px per metre
+    this.official = official;
   }
 
   draw(px, pz, camYaw, facing) {
@@ -26,10 +27,13 @@ export class Minimap {
     ctx.clip();
     ctx.translate(size / 2, size / 2);
     ctx.rotate(rot);
-    ctx.scale(this.zoom, this.zoom);
-    const g = this.gm;
+    ctx.scale(this.ppm, this.ppm);
+    ctx.translate(-px, -pz); // world metres from here
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(g.canvas, -(px - g.ox) * g.scale, -(pz - g.oz) * g.scale);
+    const g = this.gm;
+    ctx.drawImage(g.canvas, g.ox, g.oz, g.canvas.width / g.scale, g.canvas.height / g.scale);
+    const vr = VIEW_RADIUS_M * 1.05; // the rotated view's circle
+    this.official.draw(ctx, { x: px - vr, z: pz - vr }, { x: px + vr, z: pz + vr }, this.ppm * dpr);
     ctx.restore();
 
     // player arrow (points along facing, relative to map rotation)

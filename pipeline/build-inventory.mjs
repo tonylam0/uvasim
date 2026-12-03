@@ -271,6 +271,47 @@ for (const b of fm) {
   for (const r of buildings) { delete r._canopy; delete r._rise; }
 }
 
+// Ground surfaces (appearance, so documented): HALS VA-63 (LoC va2269) describes the paving.
+// Where UVA's path survey gives a material it still wins; these defaults fill the rest.
+// Garden bands are derived from the building rows (behind the Lawn rooms, in front of
+// the Ranges), never drawn by hand.
+const HALS = 'HALS VA-63 (LoC va2269)';
+const surfaces = (() => {
+  const lawnRow = buildings.filter((r) => /Lawn/i.test(r.name) && /jeffersonian-(range|pavilion)/.test(r.archetype));
+  const rangeRow = buildings.filter((r) => /Range|Hotel/i.test(r.name) && /jeffersonian-(range|hotel)/.test(r.archetype));
+  if (!lawnRow.length || !rangeRow.length) return null;
+  // Lawn frame: axis along the rows' mean orientation, centred on the Lawn rooms
+  const th = (lawnRow.reduce((a, r) => a + r.footprint.orientation, 0) / lawnRow.length) * Math.PI / 180;
+  let ux = Math.sin(th), uz = -Math.cos(th); // orientation is degrees clockwise from north
+  const cx = lawnRow.reduce((a, r) => a + r.footprint.centroid[0], 0) / lawnRow.length;
+  const cz = lawnRow.reduce((a, r) => a + r.footprint.centroid[1], 0) / lawnRow.length;
+  const sd = (x, z) => [(x - cx) * ux + (z - cz) * uz, -(x - cx) * uz + (z - cz) * ux];
+  const verts = (rows) => rows.flatMap((r) => r.footprint.rings.flatMap((g) => g.flatMap((_, i) => (i % 2 ? [] : [sd(g[i], g[i + 1])]))));
+  const gardens = [];
+  for (const side of [-1, 1]) {
+    const L = verts(lawnRow.filter((r) => /Lawn Dorm/i.test(r.name) && Math.sign(sd(...r.footprint.centroid)[1]) === side));
+    const R = verts(rangeRow.filter((r) => Math.sign(sd(...r.footprint.centroid)[1]) === side));
+    if (!L.length || !R.length) continue;
+    const d0 = Math.max(...L.map((v) => v[1] * side)); // Lawn rooms' back face
+    const d1 = Math.min(...R.map((v) => v[1] * side)); // Ranges' inner face
+    const s0 = Math.min(...R.map((v) => v[0])), s1 = Math.max(...R.map((v) => v[0]));
+    if (!(d1 > d0 + 5)) continue;
+    const at = (s, d) => [r2(cx + s * ux - d * side * uz), r2(cz + s * uz + d * side * ux)];
+    gardens.push([...at(s0, d0), ...at(s1, d0), ...at(s1, d1), ...at(s0, d1)]);
+  }
+  return {
+    frame: { axis: [Math.round(ux * 1e4) / 1e4, Math.round(uz * 1e4) / 1e4], centre: [r2(cx), r2(cz)] },
+    walks: { material: 'brick', bond: 'herringbone', border: 'brick-on-edge', within: 'boundary',
+      src: `${HALS} p.299: "Walks are paved with brick laid in a herringbone pattern with bricks set on edge along either side as borders. This is the standard pattern used campus-wide as well as under the colonnade."` },
+    colonnade: { bond: 'herringbone', outerBand: 'brick set flat, banded, 6-8 bricks wide', beyondColumn: 0.41,
+      src: `${HALS} p.299: herringbone "extends about 16\\" beyond the base of each column at the Lawn edge"; "the outside edge of the colonnade paving is paved with brick set flat in banded pattern six to eight bricks wide"` },
+    gardens: { material: 'gravel', border: 'brick', rings: gardens,
+      src: `${HALS} p.303: "In most areas, garden paths are compacted gravel with brick borders"; p.208: crushed gravel, or "honeystone"` },
+    alleys: { material: 'chip-seal', within: 'gardens',
+      src: `${HALS} p.207: alley paving "appears to be asphalt with a light-colored stone chip seal surface that gives a gravel appearance"` },
+  };
+})();
+
 function archetype(r) {
   const n = r.name || '';
   if (/^Rotunda|The Rotunda/i.test(n)) return 'landmark-rotunda';
@@ -309,6 +350,7 @@ const out = {
   buildings,
   orphans,
   // outer rings of the cross-check sources (after their registration shift), for the GIS debug view
+  surfaces,
   crossCheck: Object.fromEntries(Object.entries({ vgin, osm: osmBuildings }).map(([k, S]) => [k, S.filter((x) => { const [a, b] = centroid(x.rings); return inArea(a, b); }).map((x) => x.rings[0])])),
 };
 mkdirSync(new URL('../public/data/areas/', import.meta.url), { recursive: true });

@@ -95,7 +95,7 @@ export class Terrain {
       }
 
     const mat = new THREE.MeshStandardMaterial({ map: groundMap.texture, roughness: 0.95, metalness: 0 });
-    if (groundMap.maskTexture) patchTerrainMaterial(mat, groundMap.maskTexture);
+    patchTerrainMaterial(mat, groundMap);
     const meshes = [];
     for (let r0 = 0; r0 < this.rows - 1; r0 += CHUNK_CELLS)
       for (let c0 = 0; c0 < W - 1; c0 += CHUNK_CELLS) {

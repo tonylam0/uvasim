@@ -14,6 +14,7 @@
     "fetch-lidar": "node scripts/fetch-lidar.mjs",
     "fetch-basemap": "node scripts/fetch-uva-basemap.mjs",
     "reference": "node scripts/build-reference.mjs",
+    "render-map": "node scripts/render-uva-map.mjs",
     "pipeline:fetch": "node pipeline/fetch-sources.mjs",
     "pipeline:habs": "node pipeline/fetch-habs.mjs",
     "pipeline:inventory": "node pipeline/build-inventory.mjs",
@@ -22,6 +23,7 @@
   "license": "ISC",
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource/libre-caslon-text": "^5.3.0",
     "n8ao": "^2.1.0",
     "postprocessing": "^6.39.6",
     "three": "^0.187.0"

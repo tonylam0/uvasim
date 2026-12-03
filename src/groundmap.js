@@ -1,224 +1,334 @@
-// Paints the OSM ground layers (grass, pitches, water, roads, brick walks, building
-// footprints) into ONE canvas. That canvas is both:
-//   - the terrain texture (drapes perfectly over hills: no z-fighting, 0 extra draw calls)
-//   - the minimap source image
+// Paints the ground layers (OSM areas, the UVA basemap's lawns, beds, asphalt and walks,
+// UVA's surveyed path materials, road paint, building footprints) in one fixed order.
+// The same painting runs several times:
+//   - colour map (whole extent, 4096 px): minimap image and far-field terrain colour
+//   - lawn tint (whole extent): grass colour without the hard surfaces bleeding in
+//   - legacy mask (whole extent): R lawn, G brick, B asphalt, for the far field
+//   - core surface maps (the study area at ~4 px/m): one channel per material, slightly
+//     blurred so the terrain shader can cut crisp, anti-aliased edges at any distance and
+//     read the distance to an edge (brick borders, tooled concrete edges) from the slope.
+//     Plus a direction map (walk direction, so brick bonds and slab joints follow the
+//     walk) and a flag map (chip-seal alleys, banded brick).
+// Materials follow the data first (UVA path survey); where it is silent, the area
+// inventory's documented defaults (HALS VA-63: herringbone brick walks, gravel garden
+// paths, chip-seal alleys) fill in.
 import * as THREE from 'three';
 import { PALETTE, rotundaParts } from './world.js';
 
 const MAX_TEX = 4096;
+const CORE_PX = 4096, CORE_MAX_SCALE = 6, CORE_MARGIN = 220; // px, px/m, m around the area
+const DIR_DIV = 2; // direction/flag maps at half the core resolution
 
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 
-export function buildGroundMap(data, terrain, renderer) {
-  const ox = terrain.minX, oz = terrain.minZ;
-  const widthM = terrain.maxX - terrain.minX, heightM = terrain.maxZ - terrain.minZ;
-  const maxTex = Math.min(MAX_TEX, renderer.capabilities.maxTextureSize);
-  const scale = Math.min(maxTex / widthM, maxTex / heightM); // px per metre
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(widthM * scale);
-  canvas.height = Math.round(heightM * scale);
-  const c = canvas.getContext('2d');
+// what each painted layer is made of (null: no material; the colour map shows through)
+const MATERIAL = {
+  ground: 'lawn', 'area:grass': 'lawn', 'area:wood': 'lawn', 'area:pitch': 'lawn', 'area:parking': 'asphalt',
+  'area:water': null, 'area:plaza': 'brick', turf: 'lawn', groundcover: 'lawn', bed: 'bed', athletic: 'lawn',
+  water: null, asphalt: 'asphalt', noParking: 'asphalt', concrete: 'concrete', walkDoc: 'brick', gardenWalk: 'gravel',
+  'path:a': 'asphalt', 'path:g': 'gravel', 'path:w': null, 'path:c': 'concrete', 'path:b': 'brick',
+  osmRoad: 'asphalt', osmPath: 'brick', paintWhite: 'white', paintYellow: 'yellow', footprint: null, outline: 'concrete',
+};
+const SOFT = new Set(['ground', 'area:grass', 'area:wood', 'area:pitch', 'turf', 'groundcover', 'athletic', 'area:water', 'water', 'bed']);
+const PAINT = new Set(['white', 'yellow']);
+const RGB = ['#ff0000', '#00ff00', '#0000ff'];
 
-  const path = (p, close) => {
-    c.beginPath();
-    for (let i = 0; i < p.length; i += 2) {
-      const x = (p[i] - ox) * scale, y = (p[i + 1] - oz) * scale;
-      i ? c.lineTo(x, y) : c.moveTo(x, y);
-    }
-    if (close) c.closePath();
-  };
-
-  const G = data.ground; // UVA basemap (scripts/fetch-uva-basemap.mjs), when present
-  const feat = (ctx, rings) => {
-    ctx.beginPath();
+function painter(ctx, ox, oz, scale) {
+  const trace = (rings, close = true) => {
     for (const p of rings) {
       for (let i = 0; i < p.length; i += 2) {
         const x = (p[i] - ox) * scale, y = (p[i + 1] - oz) * scale;
         i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
       }
-      ctx.closePath();
+      if (close) ctx.closePath();
     }
   };
-  const fillAll = (ctx, list, col) => { ctx.fillStyle = col; for (const f of list || []) { feat(ctx, f); ctx.fill('evenodd'); } };
-  const segs = (ctx, list, col, w) => {
-    if (!list) return;
-    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
-    for (let i = 0; i < list.length; i += 4) {
-      ctx.moveTo((list[i] - ox) * scale, (list[i + 1] - oz) * scale);
-      ctx.lineTo((list[i + 2] - ox) * scale, (list[i + 3] - oz) * scale);
-    }
-    ctx.stroke();
-  };
-  const ASPHALT = ['roads', 'parking', 'drive'];
-  const BED = '#5e4a38', GROUNDCOVER = '#4f6e3a', CONCRETE = '#c3bfb5';
-
-  // Base ground + soft noise so big lawns don't look like flat plastic.
-  c.fillStyle = hex(PALETTE.ground);
-  c.fillRect(0, 0, canvas.width, canvas.height);
-  const noise = makeNoisePattern(c);
-
-  const fills = {
-    grass: PALETTE.grass, wood: PALETTE.wood, pitch: PALETTE.pitch,
-    parking: PALETTE.parking, water: PALETTE.water, plaza: PALETTE.path,
-  };
-  // Big areas first so small ones (pitches inside parks) paint over them.
-  const areas = [...data.areas].sort((a, b) => b.p.length - a.p.length);
-  for (const a of areas) {
-    c.fillStyle = hex(fills[a.k] ?? PALETTE.grass);
-    path(a.p, true);
-    c.fill();
-  }
-  // UVA basemap ground cover over the OSM areas: exact lawns, planting beds, pitches,
-  // water and asphalt
-  if (G) {
-    fillAll(c, G.turf, hex(PALETTE.grass));
-    fillAll(c, G.groundcover, GROUNDCOVER);
-    fillAll(c, G.beds, BED);
-    fillAll(c, G.athletic, hex(PALETTE.pitch));
-    fillAll(c, G.water, hex(PALETTE.water));
-    for (const k of ASPHALT) fillAll(c, G[k], hex(PALETTE.road));
-    fillAll(c, G.noParking, '#6e7176');
-  }
-  c.fillStyle = noise;
-  c.globalAlpha = 0.5;
-  c.fillRect(0, 0, canvas.width, canvas.height);
-  c.globalAlpha = 1;
-
-  c.lineCap = c.lineJoin = 'round';
-  const uva = data.uvaPaths || [];
-  const MATCOL = { a: '#5d6066', g: '#b3a588', w: '#7a5c40', c: '#b9b4aa', b: hex(PALETTE.path) };
-  // Walk material inside the basemap's exact walk outlines: concrete by default; brick where
-  // OSM maps a brick plaza or UVA's path survey says brick (centre lines, widened to fill
-  // the outline, clipped to it).
-  const walkMaterial = (ctx, col) => {
-    ctx.save();
-    ctx.beginPath();
-    for (const f of G.walk) for (const p of f) {
-      for (let i = 0; i < p.length; i += 2) {
-        const x = (p[i] - ox) * scale, y = (p[i + 1] - oz) * scale;
-        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  return {
+    ctx, scale,
+    fill(rings, col) { if (!col) return; ctx.fillStyle = col; ctx.beginPath(); trace(rings); ctx.fill('evenodd'); },
+    fillEach(list, col) { if (col) for (const f of list || []) this.fill(f, col); },
+    line(p, w, col) { if (!col) return; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); trace([p], false); ctx.stroke(); },
+    segs(list, col, w) {
+      if (!list || !col) return;
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
+      for (let i = 0; i < list.length; i += 4) {
+        ctx.moveTo((list[i] - ox) * scale, (list[i + 1] - oz) * scale);
+        ctx.lineTo((list[i + 2] - ox) * scale, (list[i + 3] - oz) * scale);
       }
-      ctx.closePath();
-    }
-    ctx.clip('evenodd');
-    ctx.fillStyle = col.c;
-    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    ctx.fillStyle = col.b;
-    for (const a of data.areas) if (a.k === 'plaza') { feat(ctx, [a.p]); ctx.fill(); }
-    ctx.lineCap = ctx.lineJoin = 'round';
-    for (const k of ['a', 'g', 'w', 'c', 'b']) {
-      ctx.strokeStyle = col[k];
-      for (const r of uva) if (r.m === k) { ctx.lineWidth = Math.max(r.w * 2 * scale, 3); ctx.beginPath(); for (let i = 0; i < r.p.length; i += 2) { const x = (r.p[i] - ox) * scale, y = (r.p[i + 1] - oz) * scale; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); }
-    }
-    ctx.restore();
+      ctx.stroke();
+    },
+    clip(rings) { ctx.save(); ctx.beginPath(); trace(rings); ctx.clip('evenodd'); },
+    restore() { ctx.restore(); },
   };
-  if (G) {
-    walkMaterial(c, { ...MATCOL, c: CONCRETE });
-    // painted lines: parking stalls, road markings, centre lines, stop bars
-    c.lineCap = 'butt';
-    segs(c, G.stalls, 'rgba(238, 238, 232, 0.9)', Math.max(0.12 * scale, 0.8));
-    segs(c, G.markings, 'rgba(238, 238, 232, 0.9)', Math.max(0.12 * scale, 0.8));
-    segs(c, G.stopbars, 'rgba(238, 238, 232, 0.95)', Math.max(0.4 * scale, 1));
-    segs(c, G.centerlines, 'rgba(226, 190, 60, 0.9)', Math.max(0.12 * scale, 0.8));
-    segs(c, G.sportLines, 'rgba(245, 245, 240, 0.8)', Math.max(0.08 * scale, 0.6));
-    c.lineCap = 'round';
-  } else {
-    // Road kerbs, then asphalt, then brick walks on top.
-    c.strokeStyle = hex(PALETTE.roadEdge);
-    for (const r of data.roads) { c.lineWidth = (r.w + 1) * scale; path(r.p); c.stroke(); }
-    c.strokeStyle = hex(PALETTE.road);
-    for (const r of data.roads) { c.lineWidth = r.w * scale; path(r.p); c.stroke(); }
-    c.strokeStyle = hex(PALETTE.path);
-    for (const r of data.paths) { c.lineWidth = Math.max(r.w * scale, 1.5); path(r.p); c.stroke(); }
-    // UVA's surveyed walks, by material (asphalt under concrete under brick where they meet)
-    for (const k of ['a', 'g', 'w', 'c', 'b']) {
-      c.strokeStyle = MATCOL[k];
-      for (const r of uva) if (r.m === k) { c.lineWidth = Math.max(r.w * scale, 1.5); path(r.p); c.stroke(); }
-    }
-  }
-  // crosswalks: zebra bars across the road
-  c.strokeStyle = 'rgba(236, 234, 228, 0.85)';
-  c.setLineDash([0.6 * scale, 0.6 * scale]);
-  c.lineCap = 'butt';
-  for (const r of data.crosswalks || []) { c.lineWidth = r.w * scale; path(r.p); c.stroke(); }
-  c.setLineDash([]);
-  c.lineCap = 'round';
+}
 
-  // Footprints: a dark halo works as cheap contact shadow / AO at wall bases in 3D,
-  // and makes buildings readable on the minimap.
-  // Building outlines whose parts don't cover them all (terraces, porches): stone paving.
-  // (the UVA basemap already paints what lies inside them, e.g. the Rotunda's garden courts)
-  c.fillStyle = '#a9a294';
-  if (!G) for (const b of data.outlines || []) { path(b.p, true); c.fill(); }
-  c.fillStyle = hex(PALETTE.footprint);
-  c.strokeStyle = 'rgba(40, 30, 25, 0.35)';
-  c.lineWidth = 2.2 * scale;
+export function buildGroundMap(data, terrain, renderer, area = null) {
+  const ox = terrain.minX, oz = terrain.minZ;
+  const widthM = terrain.maxX - terrain.minX, heightM = terrain.maxZ - terrain.minZ;
+  const maxTex = Math.min(MAX_TEX, renderer.capabilities.maxTextureSize);
+  const scale = Math.min(maxTex / widthM, maxTex / heightM); // px per metre
+  const G = data.ground; // UVA basemap (scripts/fetch-uva-basemap.mjs), when present
+  const S = area?.surfaces; // documented surface defaults (pipeline/build-inventory.mjs)
+  const boundary = S ? (area.boundary || []).flat() : [];
+  const gardens = S?.gardens?.rings || [];
+  const uva = data.uvaPaths || [];
   const inRotunda = rotundaParts(data);
-  for (const b of data.buildings) { if (b.t === 'roof' || b.m > 0 || inRotunda(b)) continue; path(b.p, true); c.stroke(); c.fill(); }
+  const paved = []; // pave() calls: painted into every map
+  const ASPHALT = ['roads', 'parking', 'drive'];
+  const colours = {
+    ground: hex(PALETTE.ground), 'area:grass': hex(PALETTE.grass), 'area:wood': hex(PALETTE.wood), 'area:pitch': hex(PALETTE.pitch),
+    'area:parking': hex(PALETTE.parking), 'area:water': hex(PALETTE.water), 'area:plaza': hex(PALETTE.path),
+    turf: hex(PALETTE.grass), groundcover: '#4f6e3a', bed: '#5e4a38', athletic: hex(PALETTE.pitch), water: hex(PALETTE.water),
+    asphalt: hex(PALETTE.road), noParking: '#6e7176', concrete: '#c3bfb5', walkDoc: hex(PALETTE.path), gardenWalk: '#b8a684',
+    'path:a': '#5d6066', 'path:g': '#b8a684', 'path:w': '#7a5c40', 'path:c': '#b9b4aa', 'path:b': hex(PALETTE.path),
+    osmRoad: hex(PALETTE.road), osmPath: hex(PALETTE.path), paintWhite: 'rgba(238, 238, 232, 0.9)', paintYellow: 'rgba(226, 190, 60, 0.9)',
+    footprint: hex(PALETTE.footprint), outline: '#a9a294',
+  };
 
-  // Surface mask for detail shaders and grass placement: R = lawn, G = brick walk, B = asphalt.
+  /**
+   * Paints every layer in order. `col(kind)` gives the CSS colour for a layer, or null to
+   * leave what lies underneath. `noise` is called after the soft layers (colour maps only).
+   */
+  const paintAll = (P, col, noise) => {
+    const { ctx } = P;
+    ctx.fillStyle = col('ground') || '#000';
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    // big areas first so small ones (pitches inside parks) paint over them
+    for (const a of [...data.areas].sort((p, q) => q.p.length - p.p.length)) P.fill([a.p], col('area:' + a.k) ?? col('area:grass'));
+    if (G) {
+      P.fillEach(G.turf, col('turf'));
+      P.fillEach(G.groundcover, col('groundcover'));
+      P.fillEach(G.beds, col('bed'));
+      P.fillEach(G.athletic, col('athletic'));
+      P.fillEach(G.water, col('water'));
+      for (const k of ASPHALT) P.fillEach(G[k], col('asphalt'));
+      P.fillEach(G.noParking, col('noParking'));
+    }
+    noise?.(ctx);
+    ctx.lineCap = ctx.lineJoin = 'round';
+    if (G) {
+      // walk material inside the basemap's exact walk outlines: the documented default
+      // (brick in the study area, gravel in the Pavilion gardens, concrete elsewhere),
+      // then OSM brick plazas, then UVA's surveyed materials (centre lines widened to fill
+      // the outline, clipped to it). Unsurveyed lines ('u') leave the default.
+      P.clip(G.walk.flat());
+      const c0 = col('concrete');
+      if (c0) { ctx.fillStyle = c0; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); }
+      if (boundary.length) P.fill(boundary, col('walkDoc'));
+      for (const g of gardens) P.fill([g], col('gardenWalk'));
+      for (const a of data.areas) if (a.k === 'plaza') P.fill([a.p], col('area:plaza'));
+      for (const k of ['a', 'g', 'w', 'c', 'b']) {
+        const c = col('path:' + k);
+        if (c) for (const r of uva) if (r.m === k) P.line(r.p, Math.max(r.w * 2 * P.scale, 3), c);
+      }
+      P.restore();
+      // painted lines: parking stalls, road markings, centre lines, stop bars
+      ctx.lineCap = 'butt';
+      const pw = (m) => Math.max(m * P.scale, 0.8);
+      P.segs(G.stalls, col('paintWhite'), pw(0.12));
+      P.segs(G.markings, col('paintWhite'), pw(0.12));
+      P.segs(G.stopbars, col('paintWhite'), pw(0.4));
+      P.segs(G.centerlines, col('paintYellow'), pw(0.12));
+      P.segs(G.sportLines, col('paintWhite'), pw(0.08));
+      ctx.lineCap = 'round';
+    } else {
+      for (const r of data.roads) P.line(r.p, r.w * P.scale, col('osmRoad'));
+      for (const r of data.paths) P.line(r.p, Math.max(r.w * P.scale, 1.5), col('osmPath'));
+      for (const k of ['a', 'g', 'w', 'c', 'b']) for (const r of uva) if (r.m === k) P.line(r.p, Math.max(r.w * P.scale, 1.5), col('path:' + k));
+    }
+    // crosswalks: zebra bars across the road
+    const cw = col('paintWhite');
+    if (cw) {
+      ctx.setLineDash([0.6 * P.scale, 0.6 * P.scale]);
+      ctx.lineCap = 'butt';
+      for (const r of data.crosswalks || []) P.line(r.p, r.w * P.scale, cw);
+      ctx.setLineDash([]);
+      ctx.lineCap = 'round';
+    }
+    if (!G) for (const b of data.outlines || []) P.fill([b.p], col('outline'));
+    const fp = col('footprint');
+    if (fp) for (const b of data.buildings) { if (b.t === 'roof' || b.m > 0 || inRotunda(b)) continue; P.fill([b.p], fp); }
+    for (const v of paved) P.fill([v.ring], col('pave', v));
+  };
+
+  // ---- colour map (minimap + far field) ----
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(widthM * scale);
+  canvas.height = Math.round(heightM * scale);
+  const c = canvas.getContext('2d');
+  const noisePat = makeNoisePattern(c);
+  const noise = (ctx) => { ctx.fillStyle = noisePat; ctx.globalAlpha = 0.5; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.globalAlpha = 1; };
+  const paintColour = () => {
+    const P = painter(c, ox, oz, scale);
+    paintAll(P, (k, v) => (k === 'pave' ? null : colours[k] ?? null), noise);
+    // footprint halo: cheap contact shadow at wall bases, and readable buildings on the minimap
+    c.strokeStyle = 'rgba(40, 30, 25, 0.35)';
+    c.lineWidth = 2.2 * scale;
+    c.lineJoin = 'round';
+    for (const b of data.buildings) {
+      if (b.t === 'roof' || b.m > 0 || inRotunda(b)) continue;
+      c.beginPath();
+      for (let i = 0; i < b.p.length; i += 2) { const x = (b.p[i] - ox) * scale, y = (b.p[i + 1] - oz) * scale; i ? c.lineTo(x, y) : c.moveTo(x, y); }
+      c.closePath(); c.stroke(); c.fillStyle = colours.footprint; c.fill();
+    }
+  };
+  paintColour();
+
+  // ---- legacy mask (R lawn, G brick, B asphalt) for the far field ----
+  const maskOf = (channels) => (k) => {
+    if (k === 'pave') k = 'walkDoc';
+    const m = MATERIAL[k];
+    if (PAINT.has(m)) return null;
+    const i = channels.indexOf(m);
+    return i < 0 ? '#000000' : RGB[i];
+  };
   const mask = document.createElement('canvas');
   mask.width = canvas.width;
   mask.height = canvas.height;
-  const mc = mask.getContext('2d');
-  const mpath = (p, close) => {
-    mc.beginPath();
-    for (let i = 0; i < p.length; i += 2) {
-      const x = (p[i] - ox) * scale, y = (p[i + 1] - oz) * scale;
-      i ? mc.lineTo(x, y) : mc.moveTo(x, y);
-    }
-    if (close) mc.closePath();
-  };
-  mc.fillStyle = '#ff0000';
-  mc.fillRect(0, 0, mask.width, mask.height);
-  // same painting order as the colour map, so planting beds inside plazas stay lawn
-  const MASK = { parking: '#0000ff', water: '#000000', plaza: '#00ff00' };
-  for (const a of areas) {
-    mc.fillStyle = MASK[a.k] ?? '#ff0000';
-    mpath(a.p, true);
-    mc.fill();
-  }
-  mc.lineCap = mc.lineJoin = 'round';
-  if (G) {
-    fillAll(mc, G.turf, '#ff0000');
-    fillAll(mc, G.groundcover, '#ff0000');
-    fillAll(mc, G.beds, '#000000');
-    fillAll(mc, G.water, '#000000');
-    for (const k of ASPHALT) fillAll(mc, G[k], '#0000ff');
-    fillAll(mc, G.noParking, '#0000ff');
-    // surface mask: brick -> G (brick pattern), asphalt -> B, concrete/gravel/wood -> plain
-    walkMaterial(mc, { a: '#0000ff', g: '#000000', w: '#000000', c: '#000000', b: '#00ff00' });
-  } else {
-    mc.strokeStyle = '#0000ff';
-    for (const r of data.roads) { mc.lineWidth = (r.w + 1) * scale; mpath(r.p); mc.stroke(); }
-    mc.strokeStyle = '#00ff00';
-    for (const r of data.paths) { mc.lineWidth = Math.max(r.w * scale, 1.5); mpath(r.p); mc.stroke(); }
-    // surface mask: brick -> G (brick pattern), asphalt -> B, concrete/gravel/wood -> plain (no grass)
-    for (const k of ['a', 'g', 'w', 'c', 'b']) {
-      mc.strokeStyle = k === 'b' ? '#00ff00' : k === 'a' ? '#0000ff' : '#000000';
-      for (const r of uva) if (r.m === k) { mc.lineWidth = Math.max(r.w * scale, 1.5); mpath(r.p); mc.stroke(); }
-    }
-  }
-  mc.fillStyle = '#000000';
-  for (const b of data.buildings) { if (b.t === 'roof' || b.m > 0 || inRotunda(b)) continue; mpath(b.p, true); mc.fill(); }
+  const paintMask = () => paintAll(painter(mask.getContext('2d'), ox, oz, scale), maskOf(['lawn', 'brick', 'asphalt']));
+  paintMask();
   const maskTexture = new THREE.CanvasTexture(mask);
   maskTexture.generateMipmaps = true;
   maskTexture.minFilter = THREE.LinearMipmapLinearFilter;
+
+  // ---- lawn tint: soft layers only, so lawn colour never picks up a neighbouring walk ----
+  const tint = document.createElement('canvas');
+  tint.width = Math.round(canvas.width / 2);
+  tint.height = Math.round(canvas.height / 2);
+  paintAll(painter(tint.getContext('2d'), ox, oz, scale / 2), (k) => (SOFT.has(k) ? colours[k] : null), noise);
+  const tintTexture = new THREE.CanvasTexture(tint);
+  tintTexture.colorSpace = THREE.SRGBColorSpace;
+  tintTexture.minFilter = THREE.LinearMipmapLinearFilter;
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
   texture.generateMipmaps = true;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
-  /** Paints a paved pad (ring in world x, z) into both maps: no grass, brick pattern. `col` (CSS colour) overrides the brick red. */
-  const pave = (ring, col = hex(PALETTE.path)) => {
-    const trace = (ctx) => { ctx.beginPath(); for (let i = 0; i < ring.length; i += 2) { const x = (ring[i] - ox) * scale, y = (ring[i + 1] - oz) * scale; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); };
-    c.fillStyle = col; trace(c); c.fill();
-    mc.fillStyle = '#00ff00'; trace(mc); mc.fill();
+
+  // ---- core surface maps (built once, on first use, after every pave() call) ----
+  let core = null;
+  const coreBox = (() => {
+    let x0 = -400, z0 = -400, x1 = 400, z1 = 400;
+    if (boundary.length) {
+      x0 = z0 = Infinity; x1 = z1 = -Infinity;
+      for (const r of boundary) for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); z0 = Math.min(z0, r[i + 1]); z1 = Math.max(z1, r[i + 1]); }
+    }
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    const size = Math.max(x1 - x0, z1 - z0) + CORE_MARGIN * 2;
+    const px = Math.min(CORE_PX, renderer.capabilities.maxTextureSize);
+    const s = Math.min(px / size, CORE_MAX_SCALE);
+    const n = Math.round(size * s);
+    return { ox: cx - n / s / 2, oz: cz - n / s / 2, size: n / s, scale: s, n };
+  })();
+  const axis = S?.frame?.axis || [1, 0];
+  const dirCol = (dx, dz) => {
+    const t = 2 * Math.atan2(dz, dx);
+    return `rgb(${Math.round(128 + 127 * Math.cos(t))}, ${Math.round(128 + 127 * Math.sin(t))}, 0)`;
+  };
+  const buildCore = () => {
+    const { ox: cox, oz: coz, scale: cs, n } = coreBox;
+    const sharp = document.createElement('canvas'), soft = document.createElement('canvas');
+    sharp.width = sharp.height = soft.width = soft.height = n;
+    const sctx = sharp.getContext('2d', { willReadFrequently: true });
+    const bctx = soft.getContext('2d', { willReadFrequently: true });
+    const read = (blur) => {
+      if (!blur) return sctx.getImageData(0, 0, n, n).data;
+      bctx.filter = `blur(${blur}px)`;
+      bctx.clearRect(0, 0, n, n);
+      bctx.drawImage(sharp, 0, 0);
+      bctx.filter = 'none';
+      return bctx.getImageData(0, 0, n, n).data;
+    };
+    const P = painter(sctx, cox, coz, cs);
+    const BLUR = 1.1; // px: smooth edges, and a usable slope for the distance estimate
+    paintAll(P, maskOf(['lawn', 'brick', 'asphalt']));
+    const pA = read(BLUR);
+    if (location.search.includes('surfdump')) { // debug: show a pass full-screen
+      const v = document.createElement('canvas'); v.width = v.height = n;
+      v.getContext('2d').drawImage(location.search.includes('surfdump=b') ? sharp : soft, 0, 0);
+      Object.assign(v.style, { position: 'fixed', inset: '0', width: '100vh', height: '100vh', zIndex: 99999, background: '#000' });
+      document.body.appendChild(v);
+    }
+    const A = new Uint8Array(n * n * 4);
+    for (let i = 0; i < n * n; i++) { A[i * 4] = pA[i * 4]; A[i * 4 + 1] = pA[i * 4 + 1]; A[i * 4 + 2] = pA[i * 4 + 2]; }
+    paintAll(P, maskOf(['concrete', 'gravel', 'bed']));
+    const pB = read(BLUR);
+    const B = new Uint8Array(n * n * 4);
+    for (let i = 0; i < n * n; i++) { A[i * 4 + 3] = pB[i * 4]; B[i * 4] = pB[i * 4 + 1]; B[i * 4 + 1] = pB[i * 4 + 2]; }
+    // road paint: thin lines stay sharp (no blur), footprints blank them
+    paintAll(P, (k) => {
+      const m = MATERIAL[k === 'pave' ? 'walkDoc' : k];
+      return m === 'white' ? '#ff0000' : m === 'yellow' ? '#00ff00' : k === 'ground' || k === 'footprint' ? '#000000' : null;
+    });
+    const pP = read(0.5);
+    for (let i = 0; i < n * n; i++) { B[i * 4 + 2] = pP[i * 4]; B[i * 4 + 3] = pP[i * 4 + 1]; }
+
+    // direction map: R, G = (cos 2θ, sin 2θ) of the walk direction; (128,128) = none
+    const dn = Math.round(n / DIR_DIV), ds = cs / DIR_DIV;
+    const dcv = document.createElement('canvas');
+    dcv.width = dcv.height = dn;
+    const d = dcv.getContext('2d', { willReadFrequently: true });
+    const DP = painter(d, cox, coz, ds);
+    d.fillStyle = dirCol(1, 0);
+    d.fillRect(0, 0, dn, dn);
+    if (boundary.length) DP.fill(boundary, dirCol(axis[0], axis[1]));
+    d.lineCap = 'round'; // segment joints overlap: no gaps where the default would show
+    const lines = [...data.paths.map((r) => ({ p: r.p, w: r.w })), ...uva.map((r) => ({ p: r.p, w: r.w }))].sort((a, b) => b.w - a.w);
+    for (const r of lines) {
+      const p = r.p;
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1];
+        if (dx * dx + dz * dz < 1e-4) continue;
+        DP.line([p[i], p[i + 1], p[i + 2], p[i + 3]], (r.w + 3) * ds, dirCol(dx, dz));
+      }
+    }
+    for (const v of paved) if (v.dir) DP.fill([v.ring], dirCol(v.dir[0], v.dir[1]));
+    const pD = d.getImageData(0, 0, dn, dn).data;
+    // flag map: R chip-seal alleys (drives inside the gardens), G banded brick
+    d.fillStyle = '#000';
+    d.fillRect(0, 0, dn, dn);
+    if (G && S?.alleys) for (const g of gardens) { DP.clip([g]); for (const k of ['drive', 'roads']) DP.fillEach(G[k], '#ff0000'); DP.restore(); }
+    for (const v of paved) if (v.bond === 'band') DP.fill([v.ring], '#00ff00');
+    const pF = d.getImageData(0, 0, dn, dn).data;
+    const D = new Uint8Array(dn * dn * 4);
+    for (let i = 0; i < dn * dn; i++) { D[i * 4] = pD[i * 4]; D[i * 4 + 1] = pD[i * 4 + 1]; D[i * 4 + 2] = pF[i * 4]; D[i * 4 + 3] = pF[i * 4 + 1]; }
+
+    const tex = (arr, size, filter = THREE.LinearMipmapLinearFilter) => {
+      const t = new THREE.DataTexture(arr, size, size, THREE.RGBAFormat, THREE.UnsignedByteType);
+      t.generateMipmaps = filter === THREE.LinearMipmapLinearFilter;
+      t.minFilter = filter;
+      t.magFilter = THREE.LinearFilter;
+      t.anisotropy = 4;
+      t.needsUpdate = true;
+      t.onUpdate = () => { t.image.data = null; }; // CPU copy not needed once uploaded
+      return t;
+    };
+    core = {
+      surfA: tex(A, n), surfB: tex(B, n), dir: tex(D, dn, THREE.LinearFilter),
+      box: new THREE.Vector4(cox, coz, coreBox.size, coreBox.size), texel: 1 / cs, axis,
+    };
+    return core;
+  };
+
+  /**
+   * Paves a pad (ring in world x, z): brick in every map, no grass. `col` (CSS colour)
+   * sets its colour-map tint; `opts.dir` ([x, z]) the bond direction; `opts.bond` 'band'
+   * for brick laid flat in bands. Call before the terrain is built.
+   */
+  const pave = (ring, col = null, opts = {}) => {
+    if (core) console.warn('groundMap.pave() after the surface maps were built: not in the detail maps');
+    paved.push({ ring, col, kind: 'brick', ...opts });
+    const P = painter(c, ox, oz, scale);
+    P.fill([ring], col || colours['area:plaza']);
+    painter(mask.getContext('2d'), ox, oz, scale).fill([ring], RGB[1]);
     texture.needsUpdate = true;
     maskTexture.needsUpdate = true;
   };
-  return { canvas, texture, maskTexture, ox, oz, widthM, heightM, scale, pave };
+  return {
+    canvas, texture, maskTexture, tintTexture, ox, oz, widthM, heightM, scale, pave,
+    core: () => core || buildCore(),
+  };
 }
 
 function makeNoisePattern(ctx) {

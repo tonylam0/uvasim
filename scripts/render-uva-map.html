@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<style>html,body{margin:0;background:transparent}#map{position:absolute;left:0;top:0}</style>
+</head>
+<body>
+<div id="map"></div>
+<script>addEventListener("error",(e)=>fetch("/log",{method:"POST",body:"ERR "+e.message+" "+e.lineno}));addEventListener("unhandledrejection",(e)=>fetch("/log",{method:"POST",body:"REJ "+(e.reason&&e.reason.stack||e.reason)}));</script>
+<script type="module">
+// Renders UVA GES "VTP_UVABasemap_Stylized" (the basemap of the FM visitor map) with its own
+// style into tiles on the sim's local metre grid, cut to the campus shape (the style's own
+// "Boundary" layer: the green UVA area). Driven by render-uva-map.mjs, which serves this page
+// and receives the images by POST. See that script for the outputs.
+const P = new URLSearchParams(location.search);
+const cfg = await (await fetch('/config')).json();
+const { tile: TILE, margin: MARGIN, mpp: MPP, x0: X0, z0: Z0, nx: NX, nz: NZ, ovDiv: OV, origin: O, todo: TODO } = cfg;
+const M_LAT = 110540, M_LON = 111320 * Math.cos((O.lat * Math.PI) / 180);
+const unproject = (x, z) => [O.lon + x / M_LON, O.lat - z / M_LAT];
+const log = (m) => fetch('/log', { method: 'POST', body: String(m) });
+
+const BASE = 'https://tiles.arcgis.com/tiles/lipaMyHWQlV3h6yZ/arcgis/rest/services/VTP_UVABasemap_Stylized/VectorTileServer/';
+const style = await (await fetch(BASE + 'resources/styles/root.json')).json();
+style.sprite = BASE + 'resources/sprites/sprite';
+style.glyphs = BASE + 'resources/fonts/{fontstack}/{range}.pbf';
+// z16 only: Esri's lower levels draw some layers (houses) at the wrong scale as fallbacks
+style.sources.esri = { type: 'vector', tiles: [BASE + 'tile/{z}/{y}/{x}.pbf'], minzoom: 16, maxzoom: 16, attribution: 'UVA GES' };
+const textLayers = style.layers.filter((l) => l.type === 'symbol' && l.layout && l.layout['text-field']);
+const BOUNDARY = 'BaseMap/Boundary';
+
+const S = TILE + 2 * MARGIN;
+const el = document.getElementById('map');
+el.style.width = el.style.height = S + 'px';
+// 1 px = MPP metres east-west; zoom from Web Mercator's 512 px world at this longitude scale.
+const zoom = Math.log2((360 * M_LON) / (MPP * 512));
+
+const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+// 'idle' alone can fire before a view's tiles are requested: also require every tile loaded
+// across several consecutive frames, then one more render.
+async function settled(map) {
+  await new Promise((r) => { map.once('idle', r); map.triggerRepaint(); });
+  for (let ok = 0, n = 0; ok < 4 && n < 900; n++) {
+    await frame();
+    ok = map.loaded() && map.areTilesLoaded() && map.isStyleLoaded() ? ok + 1 : 0;
+  }
+  map.triggerRepaint();
+  await new Promise((r) => map.once('render', r));
+  await frame();
+}
+
+const post = (path, blob) => fetch(path, { method: 'POST', body: blob });
+const enc = (c, q) => new Promise((r) => c.toBlob(r, 'image/webp', q));
+const canvas = (w, h = w) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+const span = TILE * MPP;
+const ovW = Math.round((NX * TILE) / OV), ovH = Math.round((NZ * TILE) / OV);
+const base = canvas(ovW, ovH);
+const bctx = base.getContext('2d');
+bctx.imageSmoothingQuality = 'high';
+const B = canvas(TILE), M = canvas(TILE);
+const valid = [];
+const only = P.get('tile');
+
+let done = 0;
+for (const [i, j] of TODO) {
+  if (only && only !== `${i}_${j}`) continue;
+  const ax = X0 + i * span, az = Z0 + j * span;
+  // A fresh map per tile: reusing one across views let retained tiles bleed into later
+  // captures (smeared, oversized houses).
+  const map = new maplibregl.Map({ container: el, style, interactive: false, attributionControl: false,
+    center: unproject(ax + span / 2, az + span / 2), zoom,
+    pixelRatio: 1, canvasContextAttributes: { preserveDrawingBuffer: true }, fadeDuration: 0 });
+  map.on('error', (e) => log('map error ' + (e.error?.message || e.error)));
+  await new Promise((r) => map.once('load', r));
+  const a = map.project(unproject(ax, az)), b = map.project(unproject(ax + span, az + span));
+  const grab = (c) => { const x = c.getContext('2d'); x.clearRect(0, 0, TILE, TILE); x.drawImage(map.getCanvas(), a.x, a.y, b.x - a.x, b.y - a.y, 0, 0, TILE, TILE); };
+
+  // no text: names are drawn live by the game (public/map/labels.json), sharp at any zoom
+  for (const l of textLayers) map.setLayoutProperty(l.id, 'visibility', 'none');
+  await settled(map); grab(B);
+  for (const l of style.layers) if (l.id !== BOUNDARY) map.setLayoutProperty(l.id, 'visibility', 'none');
+  map.setPaintProperty(BOUNDARY, 'fill-color', '#ffffff');
+  await settled(map); grab(M);
+  map.remove();
+
+  // campus only: keep pixels inside the Boundary fill
+  const md = M.getContext('2d').getImageData(0, 0, TILE, TILE).data;
+  let any = false;
+  for (let k = 3; k < md.length; k += 64) if (md[k] > 0) { any = true; break; }
+  if (any) {
+    const x = B.getContext('2d');
+    x.globalCompositeOperation = 'destination-in'; x.drawImage(M, 0, 0); x.globalCompositeOperation = 'source-over';
+    bctx.drawImage(B, (i * TILE) / OV, (j * TILE) / OV, TILE / OV, TILE / OV);
+    await post(`/save/tiles/${i}_${j}.webp`, await enc(B, 0.88));
+    valid.push(`${i}_${j}`);
+  }
+  if (++done % 50 === 0) log(`${done}/${TODO.length} tiles`);
+}
+// pyramid: level 1 = 1024 px tiles cut from the assembled MPP*OV image; level 2 = whole campus, 4x smaller
+const valid1 = [];
+if (!only) {
+  const c = canvas(TILE), x = c.getContext('2d');
+  for (let j = 0; j < Math.ceil(ovH / TILE); j++) for (let i = 0; i < Math.ceil(ovW / TILE); i++) {
+    x.clearRect(0, 0, TILE, TILE);
+    x.drawImage(base, i * TILE, j * TILE, TILE, TILE, 0, 0, TILE, TILE);
+    const d = x.getImageData(0, 0, TILE, TILE).data;
+    let any = false;
+    for (let k = 3; k < d.length; k += 64) if (d[k] > 0) { any = true; break; }
+    if (!any) continue;
+    await post(`/save/l1/${i}_${j}.webp`, await enc(c, 0.88));
+    valid1.push(`${i}_${j}`);
+  }
+  const s2 = canvas(Math.round(ovW / 4), Math.round(ovH / 4)), x2 = s2.getContext('2d');
+  x2.imageSmoothingQuality = 'high';
+  x2.drawImage(base, 0, 0, s2.width, s2.height);
+  await post('/save/base.webp', await enc(s2, 0.9));
+}
+await fetch('/valid', { method: 'POST', body: JSON.stringify({ valid, valid1 }) });
+await fetch('/done', { method: 'POST' });
+</script>
+</body>
+</html>

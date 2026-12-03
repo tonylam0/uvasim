@@ -172,10 +172,10 @@ export function applyUvaGis(world, { verbose = false } = {}) {
 
   // ---- pedestrian network: UVA's surveyed paths replace OSM footways where they overlap ----
   const MAT = { Brick: 'b', Pavers: 'b', Concrete: 'c', Metal: 'c', Pavement: 'a', Asphault: 'a', Gravel: 'g', Grass: 'g', Wood: 'w' };
-  const DEFW = { b: 2.4, c: 1.8, a: 3, g: 1.5, w: 1.5 };
+  const DEFW = { b: 2.4, c: 1.8, a: 3, g: 1.5, w: 1.5, u: 1.8 };
   const uvaPaths = [];
   for (const [p, mat, wIn, steps] of gis.paths || []) {
-    const m = MAT[mat] || 'c';
+    const m = MAT[mat] || 'u'; // u: not surveyed (blank). The map's documented default applies, not concrete
     const w = wIn > 0 ? Math.min(Math.max(wIn * 0.0254, 1.1), 6) : DEFW[m];
     uvaPaths.push({ p, w: Math.round(w * 10) / 10, m, ...(steps ? { s: steps } : {}) });
   }
