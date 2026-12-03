@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UVA Simulator · Inspection</title>
+  <link rel="icon" href="/logo.svg" />
+</head>
+<body>
+  <main id="app">
+    <section id="sheet" aria-label="Inspection map">
+      <canvas id="map"></canvas>
+      <div id="layers" role="group" aria-label="Map layers">
+        <button data-layer="status" aria-pressed="true">Status</button>
+        <button data-layer="coverage" aria-pressed="false">Coverage</button>
+        <button data-layer="cameras" aria-pressed="false">All cameras</button>
+        <button data-layer="basemap" aria-pressed="true">Campus map</button>
+      </div>
+      <aside id="titleblock" aria-live="polite"></aside>
+      <div id="legend"></div>
+    </section>
+    <section id="panel" aria-label="Buildings"></section>
+  </main>
+  <div id="viewer" hidden><img alt="" /><p></p></div>
+  <script type="module" src="/src/inspect/dashboard.js"></script>
+</body>
+</html>

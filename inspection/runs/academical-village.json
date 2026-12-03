@@ -1,0 +1,101 @@
+[
+  {
+    "run": "2026-12-03T17-54-08-410Z",
+    "date": "2026-12-03T17:54:22.538Z",
+    "commit": "9e64a5b-dirty",
+    "cameras": 18,
+    "buildings": 1,
+    "options": {
+      "only": [
+        "uva-fm-2012"
+      ],
+      "kinds": null,
+      "changed": false
+    }
+  },
+  {
+    "run": "2026-12-03T18-08-23-900Z",
+    "date": "2026-12-03T18:08:43.251Z",
+    "commit": "9e64a5b-dirty",
+    "cameras": 18,
+    "buildings": 1,
+    "options": {
+      "only": [
+        "uva-fm-2012"
+      ],
+      "kinds": null,
+      "changed": false
+    }
+  },
+  {
+    "run": "2026-12-03T18-10-31-576Z",
+    "date": "2026-12-03T18:17:48.521Z",
+    "commit": "9e64a5b-dirty",
+    "cameras": 1297,
+    "buildings": 69,
+    "options": {
+      "only": null,
+      "kinds": null,
+      "changed": false
+    }
+  },
+  {
+    "run": "2026-12-03T18-58-57-941Z",
+    "date": "2026-12-03T18:59:29.838Z",
+    "commit": "9e64a5b-dirty",
+    "cameras": 49,
+    "buildings": 2,
+    "options": {
+      "only": [
+        "uva-fm-0001-p1",
+        "uva-fm-0001-p2"
+      ],
+      "kinds": null,
+      "changed": false
+    }
+  },
+  {
+    "run": "2026-12-03T19-00-41-073Z",
+    "date": "2026-12-03T19:07:24.843Z",
+    "commit": "9e64a5b-dirty",
+    "cameras": 1297,
+    "buildings": 69,
+    "options": {
+      "only": null,
+      "kinds": null,
+      "changed": false
+    }
+  },
+  {
+    "run": "2026-12-03T19-16-21-278Z",
+    "date": "2026-12-03T19:17:35.745Z",
+    "commit": "9e64a5b-dirty",
+    "cameras": 137,
+    "buildings": 5,
+    "options": {
+      "only": [
+        "uva-fm-0001-p1",
+        "uva-fm-0094",
+        "uva-fm-0057",
+        "uva-fm-0136",
+        "uva-fm-0055-p1"
+      ],
+      "kinds": null,
+      "changed": false
+    }
+  },
+  {
+    "run": "2026-12-03T19-26-09-788Z",
+    "date": "2026-12-03T19:26:39.891Z",
+    "commit": "9e64a5b-dirty",
+    "cameras": 35,
+    "buildings": 1,
+    "options": {
+      "only": [
+        "uva-fm-0001-p1"
+      ],
+      "kinds": null,
+      "changed": false
+    }
+  }
+]

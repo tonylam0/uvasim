@@ -22,6 +22,7 @@ export const LAWN_AXIS = AX, LAWN_SIDE = SD;
 
 const white = new THREE.Color(WHITE);
 const marble = new THREE.Color('#ebe8e1');
+const marbleShade = new THREE.Color('#dcd8cf');
 const domeCol = new THREE.Color('#e9e8e3');
 const tin = new THREE.Color('#bdbcb6');
 const brick = new THREE.Color(BRICKS[1]);
@@ -166,17 +167,24 @@ function notchRing(ring, cx, cz, W, D) {
   return res;
 }
 
-/** Stone-rimmed basin (garden fountains, from the UVA basemap's small structures). */
+/** Georgia marble fountain (east court, 2016): low moulded sitting rim, flat water surface. Returns the pool for the water surface. */
 export function fountainBasin(m, terrain, colliders, ring) {
   let g = Infinity;
   for (let i = 0; i < ring.length; i += 2) g = Math.min(g, terrain.heightAt(ring[i], ring[i + 1]));
   const s = Math.sign(ringArea(ring)) || 1;
-  const top = g + 0.5;
-  walls(m, ring, g - 0.3, top, marble, KIND.TRIM, g, 0, 0);
-  const inner = offsetRing(ring, -0.3, s);
-  strip(m, ring, inner, top, marble, KIND.TRIM, 1);
-  cap(m, inner, top - 0.12, new THREE.Color('#3f6f86'), KIND.GLASS, 1);
-  addCollider(colliders, ring, top);
+  const rimTop = g + 0.46, water = g + 0.36;
+  const plinth = offsetRing(ring, 0.03, s), body = ring, nosing = offsetRing(ring, 0.07, s);
+  const inner = offsetRing(ring, -0.52, s);
+  const rev = (r) => { const o = []; for (let i = r.length - 2; i >= 0; i -= 2) o.push(r[i], r[i + 1]); return o; };
+  walls(m, plinth, g - 0.3, g + 0.07, marbleShade, KIND.TRIM, g, 0, 0);
+  strip(m, plinth, body, g + 0.07, marbleShade, KIND.TRIM, 1);
+  walls(m, body, g + 0.07, rimTop - 0.1, marble, KIND.TRIM, g, 0, 0);
+  strip(m, nosing, body, rimTop - 0.1, marble, KIND.TRIM, -1);
+  walls(m, nosing, rimTop - 0.1, rimTop, marble, KIND.TRIM, g, 0, 0);
+  strip(m, nosing, inner, rimTop, marble, KIND.TRIM, 1);
+  walls(m, rev(inner), water - 0.4, rimTop, marbleShade, KIND.TRIM, g, 0, 0);
+  addCollider(colliders, nosing, rimTop);
+  return { ring: inner, y: water, depth: 0.38 };
 }
 
 /** Downward-facing white face under a box (box() only has walls + a top). */
@@ -641,10 +649,8 @@ export function buildRotunda(bucket, terrain, colliders, terrace, opts = {}) {
       const foot = {};
       const dEnd = stairs(m, colliders, terrain, Q, PW + 0.3, PF + 0.3, Yt, sg === 1 ? { risers: 15, cheeks: false, tread: 0.33, flatFoot: true, out: foot } : {});
       if (sg === 1) {
-        // the brick walk at the foot of the steps (Constantine Path runs across it): level
-        // level the ground a little beyond the pad (the DEM is a 2 m grid) and pave it
         const w = PW + 2.5, dep = 3.2, [ax, az] = Q(0, dEnd + dep / 2);
-        terrain.flattenRect(ax, az, Q.ux, Q.uz, w + 1.2, dep / 2 + 1.2, foot.gF);
+        terrain.flattenRect(ax, az, Q.ux, Q.uz, w + 1.2, dep / 2 + 1.2, foot.gF - 0.03);
         opts.groundMap?.pave(rectRing(Q, -w, w, dEnd - 0.2, dEnd + dep));
       }
     }
@@ -728,20 +734,7 @@ export function buildRotunda(bucket, terrain, colliders, terrace, opts = {}) {
         cap(mT, cope, Yt + 0.02, walk, KIND.FLAT_ROOF, 1);
       }
       cuts = [sCut, sCol];
-      // the sunken garden court, paved since the 2012-16 renovation: brick throughout, a
-      // band along the walls edged in light stone, the field inside it a darker brick
-      // (no lawn: the basemap's turf patches here predate the paving)
-      if (opts.groundMap) {
-        const sIn0 = 0, band = 2.4, edge = 0.3;
-        const rect = (s0, s1, d0, d1, col) => {
-          const [a, b] = sg > 0 ? [s0, s1] : [-s1, -s0];
-          opts.groundMap.pave(sdRect(toXZ, a, b, d0, d1), col);
-        };
-        rect(sIn0, sCol, dCN, dCS);
-        const i0 = R + 1.2, i1 = sCol - band, j0 = dCN + band, j1 = dCS - band;
-        rect(i0, i1, j0, j1, '#cdc6b6'); // stone edging
-        rect(i0 + edge, i1 - edge, j0 + edge, j1 - edge, '#7d4536');
-      }
+      if (opts.groundMap) opts.groundMap.pave(sdRect(toXZ, ...(sg > 0 ? [0, sCol] : [-sCol, 0]), dCN, dCS));
     } else solids.push(wingRing);
     const onCut = (ax, az, bx, bz) => cuts.some((c) => Math.abs(Math.abs(sdOf(ax, az)[0]) - c) < 0.05 && Math.abs(Math.abs(sdOf(bx, bz)[0]) - c) < 0.05);
     // walls: the Lawn face's openings are geometry; the court faces carry the tall arched

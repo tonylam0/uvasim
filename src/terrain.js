@@ -77,6 +77,17 @@ export class Terrain {
       }
   }
 
+  reshape(x0, z0, x1, z1, fn) {
+    const c0 = Math.max(0, Math.floor((x0 - this.x0) / this.dx)), c1 = Math.min(this.cols - 1, Math.ceil((x1 - this.x0) / this.dx));
+    const r0 = Math.max(0, Math.floor((z0 - this.z0) / this.dz)), r1 = Math.min(this.rows - 1, Math.ceil((z1 - this.z0) / this.dz));
+    for (let r = r0; r <= r1; r++)
+      for (let c = c0; c <= c1; c++) {
+        const i = r * this.cols + c;
+        const v = fn(this.x0 + c * this.dx, this.z0 + r * this.dz, this.heights[i]);
+        if (v != null) this.heights[i] = v;
+      }
+  }
+
   /** Builds chunked terrain meshes textured with the painted ground map. */
   build(scene, groundMap) {
     const W = this.cols, H = this.heights;

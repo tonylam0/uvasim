@@ -1,0 +1,430 @@
+{
+  "id": "uva-fm-2053",
+  "name": "Crackerbox",
+  "area": "academical-village",
+  "num": "2053",
+  "geoHash": "638e7545cbf6220a",
+  "lookHash": "e95496d547a617db",
+  "geo": {
+    "footprintSource": "uva-fm-facilities",
+    "footprintArea": 34.86,
+    "centroid": [
+      32.35,
+      202.94
+    ],
+    "orientation": 23.04,
+    "checks": {
+      "ges": {
+        "match": true,
+        "pieces": 2,
+        "iou": 1,
+        "dCentroid": 0,
+        "dx": 0,
+        "dz": 0,
+        "dArea": 0,
+        "dAngle": null
+      },
+      "vgin": {
+        "match": true,
+        "pieces": 1,
+        "iou": 0.8,
+        "dCentroid": 0.37,
+        "dx": -0.24,
+        "dz": 0.29,
+        "dArea": 0.07,
+        "dAngle": 0.33,
+        "height": null,
+        "stories": null
+      },
+      "osm": {
+        "match": true,
+        "pieces": 1,
+        "iou": 0.8,
+        "dCentroid": 0.54,
+        "dx": -0.13,
+        "dz": 0.52,
+        "dArea": 0,
+        "dAngle": 0.02,
+        "id": "way/44528252"
+      }
+    },
+    "flags": [],
+    "base": 166.12,
+    "height": {
+      "eave": 5.92,
+      "ridge": 7.4,
+      "source": "lidar-2015-dsm",
+      "confidence": "measured",
+      "cover": 1
+    },
+    "roof": {
+      "shape": "gabled",
+      "rise": 1.48,
+      "material": "metal"
+    },
+    "archetype": "classical-brick",
+    "year": 1826
+  },
+  "references": [
+    {
+      "kind": "aerial",
+      "source": "Virginia VBMP orthophoto (VGIN MostRecentImagery), 0.125 m/px",
+      "path": "reference/tiles/",
+      "url": "https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VBMP_Imagery/MostRecentImagery_WGS/MapServer",
+      "date": "most recent spring flight",
+      "cameraPose": "nadir, ground-orthorectified",
+      "confidence": "authoritative",
+      "auto": true
+    },
+    {
+      "kind": "dsm",
+      "source": "2015 lidar DSM (data/lidar-dsm.bin.gz), 1 m first return",
+      "path": "data/lidar-dsm.bin.gz",
+      "date": "2015",
+      "cameraPose": null,
+      "confidence": "authoritative",
+      "auto": true
+    },
+    {
+      "kind": "gis",
+      "source": "UVA FM University Facilities footprint (uva-fm-facilities)",
+      "path": "public/data/areas/academical-village.json",
+      "date": null,
+      "cameraPose": null,
+      "confidence": "authoritative",
+      "auto": true
+    },
+    {
+      "kind": "habs-sheet",
+      "source": "HABS VA,2-CHAR,1U- (LoC va1246) sheet 01",
+      "path": "uva-source-data/academical-village/documents/habs/va1246/sheet_01.jpg",
+      "url": "https://www.loc.gov/item/va1246/",
+      "date": null,
+      "cameraPose": null,
+      "confidence": "documented",
+      "auto": true
+    },
+    {
+      "kind": "habs-sheet",
+      "source": "HABS VA,2-CHAR,1U- (LoC va1246) sheet 02",
+      "path": "uva-source-data/academical-village/documents/habs/va1246/sheet_02.jpg",
+      "url": "https://www.loc.gov/item/va1246/",
+      "date": null,
+      "cameraPose": null,
+      "confidence": "documented",
+      "auto": true
+    },
+    {
+      "kind": "habs-sheet",
+      "source": "HABS VA,2-CHAR,1U- (LoC va1246) sheet 03",
+      "path": "uva-source-data/academical-village/documents/habs/va1246/sheet_03.jpg",
+      "url": "https://www.loc.gov/item/va1246/",
+      "date": null,
+      "cameraPose": null,
+      "confidence": "documented",
+      "auto": true
+    },
+    {
+      "kind": "habs-data",
+      "source": "HABS VA,2-CHAR,1U- (LoC va1246) data pages",
+      "path": "uva-source-data/academical-village/documents/habs/va1246/va1246_data.pdf",
+      "url": "https://cdn.loc.gov/master/pnp/habshaer/va/va1200/va1246/data/va1246data.pdf",
+      "date": null,
+      "cameraPose": null,
+      "confidence": "documented",
+      "auto": true
+    }
+  ],
+  "inspections": [
+    {
+      "run": "2026-12-03T18-10-31-576Z",
+      "commit": "9e64a5b-dirty",
+      "date": "2026-12-03T18:17:48.495Z",
+      "geoHash": "638e7545cbf6220a",
+      "lookHash": "e95496d547a617db",
+      "cameras": [
+        "uva-fm-2053/height",
+        "uva-fm-2053/obl-135",
+        "uva-fm-2053/obl-225",
+        "uva-fm-2053/obl-315",
+        "uva-fm-2053/obl-45",
+        "uva-fm-2053/ortho",
+        "uva-fm-2053/ped-000",
+        "uva-fm-2053/ped-045",
+        "uva-fm-2053/ped-090",
+        "uva-fm-2053/ped-135",
+        "uva-fm-2053/ped-180",
+        "uva-fm-2053/ped-225",
+        "uva-fm-2053/ped-270",
+        "uva-fm-2053/ped-315"
+      ],
+      "useful": 9,
+      "occluded": 3,
+      "metrics": {
+        "clipping": {
+          "zFighting": 0,
+          "zSamples": [],
+          "treeClip": 2,
+          "treeWorst": 1.8,
+          "treeSamples": [
+            [
+              23.6,
+              205.9,
+              1.7
+            ],
+            [
+              29,
+              207.6,
+              1.8
+            ]
+          ],
+          "spill": 0,
+          "spillAt": null,
+          "note": "z-fighting: coplanar overlapping faces of different colour (planes within 5 mm, colour difference > 0.12); treeClip: crowns entering walls or roof by > 1 m; spill: factory geometry outside the footprint beyond 0.2 m"
+        },
+        "ortho": {
+          "precision": 0.666,
+          "recall": 0.576,
+          "f1": 0.618,
+          "bestOffset": {
+            "east": 1.125,
+            "south": 0.5,
+            "precisionAtBest": 0.682
+          },
+          "canopyBand": 0.049,
+          "edgePx": {
+            "game": 814,
+            "aerial": 724
+          },
+          "mPerPx": 0.125,
+          "roofColour": {
+            "game": {
+              "rgb": [
+                116,
+                135,
+                145
+              ],
+              "name": "light grey",
+              "family": "neutral"
+            },
+            "aerial": {
+              "rgb": [
+                136,
+                134,
+                129
+              ],
+              "name": "light grey",
+              "family": "neutral"
+            },
+            "familyMatch": true,
+            "samples": 137,
+            "note": "hint only: aerial white balance, shade and weathering differ"
+          },
+          "limits": "edges are structural only; VBMP is ground-orthorectified (tall roofs lean), flight date and sun differ from the render; roof colour is a material-family hint, never a similarity score"
+        },
+        "height": {
+          "cells": 22,
+          "used": 22,
+          "canopyExcluded": 0,
+          "medianDiff": 1.19,
+          "medianAbs": 1.19,
+          "p90Abs": 1.45,
+          "beyond1m": 0.864,
+          "eaveBandMedian": 1.19,
+          "interiorMedian": 1.15,
+          "shapeResidualP90": 1.2,
+          "missingMassing": 0,
+          "roofShapeSuspect": true,
+          "sign": "game minus DSM (m); positive = game higher",
+          "limits": "DSM is the 2015 survey (first return, 1 m); inventory eave/ridge already come from it, so this tests the roof form the game builds, not the source heights; canopy cells excluded"
+        }
+      },
+      "composites": {
+        "ortho": "/Users/tonycs/Documents/Programming/projects/uvasim/inspection/composites/2026-12-03T18-10-31-576Z/uva-fm-2053-ortho.png",
+        "height": "/Users/tonycs/Documents/Programming/projects/uvasim/inspection/composites/2026-12-03T18-10-31-576Z/uva-fm-2053-height.png",
+        "sheet": "/Users/tonycs/Documents/Programming/projects/uvasim/inspection/composites/2026-12-03T18-10-31-576Z/uva-fm-2053-sheet.png"
+      },
+      "captureRuns": {
+        "uva-fm-2053/height": "2026-12-03T18-10-31-576Z",
+        "uva-fm-2053/obl-135": "2026-12-03T18-10-31-576Z",
+        "uva-fm-2053/obl-225": "2026-12-03T18-10-31-576Z",
+        "uva-fm-2053/obl-315": "2026-12-03T18-10-31-576Z",
+        "uva-fm-2053/obl-45": "2026-12-03T18-10-31-576Z",
+        "uva-fm-2053/ortho": "2026-12-03T18-10-31-576Z",
+        "uva-fm-2053/ped-000": "2026-12-03T18-10-31-576Z",
+        "uva-fm-2053/ped-045": "2026-12-03T18-10-31-576Z",
+        "uva-fm-2053/ped-090": "2026-12-03T18-10-31-576Z",
+        "uva-fm-2053/ped-135": "2026-12-03T18-10-31-576Z",
+        "uva-fm-2053/ped-180": "2026-12-03T18-10-31-576Z",
+        "uva-fm-2053/ped-225": "2026-12-03T18-10-31-576Z",
+        "uva-fm-2053/ped-270": "2026-12-03T18-10-31-576Z",
+        "uva-fm-2053/ped-315": "2026-12-03T18-10-31-576Z"
+      }
+    },
+    {
+      "run": "2026-12-03T19-00-41-073Z",
+      "commit": "9e64a5b-dirty",
+      "date": "2026-12-03T19:07:24.802Z",
+      "geoHash": "638e7545cbf6220a",
+      "lookHash": "e95496d547a617db",
+      "cameras": [
+        "uva-fm-2053/height",
+        "uva-fm-2053/obl-135",
+        "uva-fm-2053/obl-225",
+        "uva-fm-2053/obl-315",
+        "uva-fm-2053/obl-45",
+        "uva-fm-2053/ortho",
+        "uva-fm-2053/ped-000",
+        "uva-fm-2053/ped-045",
+        "uva-fm-2053/ped-090",
+        "uva-fm-2053/ped-135",
+        "uva-fm-2053/ped-180",
+        "uva-fm-2053/ped-225",
+        "uva-fm-2053/ped-270",
+        "uva-fm-2053/ped-315"
+      ],
+      "useful": 9,
+      "occluded": 3,
+      "metrics": {
+        "clipping": {
+          "zFighting": 0,
+          "zSamples": [],
+          "treeClip": 2,
+          "treeWorst": 1.8,
+          "treeSamples": [
+            [
+              23.6,
+              205.9,
+              1.7
+            ],
+            [
+              29,
+              207.6,
+              1.8
+            ]
+          ],
+          "spill": 0,
+          "spillAt": null,
+          "note": "z-fighting: coplanar overlapping faces of different colour (planes within 5 mm, colour difference > 0.12); treeClip: crowns entering walls or roof by > 1 m; spill: factory geometry outside the footprint beyond 0.2 m"
+        },
+        "ortho": {
+          "precision": 0.676,
+          "recall": 0.587,
+          "f1": 0.628,
+          "bestOffset": {
+            "east": 0,
+            "south": -0.375,
+            "precisionAtBest": 0.7
+          },
+          "canopyBand": 0.049,
+          "edgePx": {
+            "game": 766,
+            "aerial": 724
+          },
+          "mPerPx": 0.125,
+          "roofColour": {
+            "game": {
+              "rgb": [
+                116,
+                135,
+                145
+              ],
+              "name": "light grey",
+              "family": "neutral"
+            },
+            "aerial": {
+              "rgb": [
+                136,
+                134,
+                129
+              ],
+              "name": "light grey",
+              "family": "neutral"
+            },
+            "familyMatch": true,
+            "samples": 137,
+            "note": "hint only: aerial white balance, shade and weathering differ"
+          },
+          "limits": "edges are structural only; VBMP is ground-orthorectified (tall roofs lean), flight date and sun differ from the render; roof colour is a material-family hint, never a similarity score"
+        },
+        "height": {
+          "cells": 22,
+          "used": 22,
+          "canopyExcluded": 0,
+          "medianDiff": 1.19,
+          "medianAbs": 1.19,
+          "p90Abs": 1.45,
+          "beyond1m": 0.864,
+          "eaveBandMedian": 1.19,
+          "interiorMedian": 1.15,
+          "shapeResidualP90": 1.2,
+          "missingMassing": 0,
+          "roofShapeSuspect": true,
+          "sign": "game minus DSM (m); positive = game higher",
+          "limits": "DSM is the 2015 survey (first return, 1 m); inventory eave/ridge already come from it, so this tests the roof form the game builds, not the source heights; canopy cells excluded"
+        },
+        "walls": {
+          "area": 200,
+          "shares": {
+            "brick": 0.93,
+            "light": 0,
+            "other": 0,
+            "trim": 0.07
+          },
+          "dominant": "brick",
+          "expected": "brick",
+          "source": "OSM building:material=brick",
+          "mismatch": false
+        },
+        "ground": {
+          "area": 22.5,
+          "mismatchFrac": 0.511,
+          "mismatchArea": 11.5,
+          "pairs": {
+            "vegetation -> brick": 2,
+            "vegetation -> dark paving": 5.5,
+            "brick -> light paving": 3,
+            "vegetation -> light paving": 0.25,
+            "brick -> dark paving": 0.75
+          },
+          "zones": [],
+          "note": "ground outside footprints, 0.5 m cells compared only where both images agree with their neighbours (edges skipped), trees/buildings/furniture masked by lidar DSM and the game height pass, shadowed pixels skipped; classes: vegetation, brick, neutral paving (light or dark), soil/mulch, water"
+        }
+      },
+      "composites": {
+        "ortho": "/Users/tonycs/Documents/Programming/projects/uvasim/inspection/composites/2026-12-03T19-00-41-073Z/uva-fm-2053-ortho.png",
+        "height": "/Users/tonycs/Documents/Programming/projects/uvasim/inspection/composites/2026-12-03T19-00-41-073Z/uva-fm-2053-height.png",
+        "sheet": "/Users/tonycs/Documents/Programming/projects/uvasim/inspection/composites/2026-12-03T19-00-41-073Z/uva-fm-2053-sheet.png",
+        "ground": "/Users/tonycs/Documents/Programming/projects/uvasim/inspection/composites/2026-12-03T19-00-41-073Z/uva-fm-2053-ground.png"
+      },
+      "captureRuns": {
+        "uva-fm-2053/height": "2026-12-03T19-00-41-073Z",
+        "uva-fm-2053/obl-135": "2026-12-03T19-00-41-073Z",
+        "uva-fm-2053/obl-225": "2026-12-03T19-00-41-073Z",
+        "uva-fm-2053/obl-315": "2026-12-03T19-00-41-073Z",
+        "uva-fm-2053/obl-45": "2026-12-03T19-00-41-073Z",
+        "uva-fm-2053/ortho": "2026-12-03T19-00-41-073Z",
+        "uva-fm-2053/ped-000": "2026-12-03T19-00-41-073Z",
+        "uva-fm-2053/ped-045": "2026-12-03T19-00-41-073Z",
+        "uva-fm-2053/ped-090": "2026-12-03T19-00-41-073Z",
+        "uva-fm-2053/ped-135": "2026-12-03T19-00-41-073Z",
+        "uva-fm-2053/ped-180": "2026-12-03T19-00-41-073Z",
+        "uva-fm-2053/ped-225": "2026-12-03T19-00-41-073Z",
+        "uva-fm-2053/ped-270": "2026-12-03T19-00-41-073Z",
+        "uva-fm-2053/ped-315": "2026-12-03T19-00-41-073Z"
+      }
+    }
+  ],
+  "discrepancies": [],
+  "flagNotes": {},
+  "review": null,
+  "approval": null,
+  "reopened": [],
+  "status": "referenced",
+  "currentGeoHash": "638e7545cbf6220a",
+  "currentLookHash": "e95496d547a617db",
+  "statusReasons": [
+    "not reviewed at the current geometry",
+    "automatic clipping check: 0 z-fighting, 2 tree crowns through walls/roof, 0 m outside footprint (record a clipping discrepancy)"
+  ]
+}

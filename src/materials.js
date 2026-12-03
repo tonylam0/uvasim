@@ -252,6 +252,22 @@ const PAVING = /* glsl */ `
     c = mix(c, stone, step(mix(0.82, 0.55, chip), s) * near * 0.8);
     return c;
   }
+  vec3 sandstone(vec2 ab, vec2 w) {
+    const vec3 BUFF = vec3(0.60, 0.52, 0.37);
+    vec2 q = vec2(ab.x / 0.9, ab.y / 0.6);
+    q.x += mod(floor(q.y), 2.0) * 0.5;
+    vec2 id = floor(q), f = fract(q);
+    float aa = max(fwidth(q.x) * 0.9, fwidth(q.y) * 0.6);
+    float edge = min(min(f.x, 1.0 - f.x) * 0.9, min(f.y, 1.0 - f.y) * 0.6);
+    float r = h21(id + 31.0), r2 = h21(id * 1.7 + 3.0);
+    vec3 c = BUFF * (0.9 + 0.16 * r) * mix(vec3(1.0), vec3(1.04, 1.0, 0.92), r2);
+    float near = 1.0 - smoothstep(0.01, 0.05, fwidth(w.x) + fwidth(w.y));
+    c *= 1.0 + (vnoise(vec2(ab.x * 1.5 + r * 9.0, ab.y * 22.0)) - 0.5) * 0.08 * near;
+    c *= 1.0 + (h21(floor(w * 160.0)) - 0.5) * 0.05 * near;
+    float joint = 1.0 - smoothstep(0.004, 0.004 + aa * 0.9 + 0.003, edge);
+    c = mix(c, c * 0.55, joint * near);
+    return mix(c, BUFF * 0.97, smoothstep(0.25, 0.6, aa));
+  }
   // compacted gravel ("honeystone"): small stones in warm tans
   vec3 gravel(vec2 w) {
     vec3 c = vec3(0.42, 0.33, 0.21);
@@ -293,7 +309,7 @@ export function patchTerrainMaterial(mat, groundMap) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
       maskTex: { value: groundMap.maskTexture }, tintTex: { value: groundMap.tintTexture },
-      surfA: { value: core.surfA }, surfB: { value: core.surfB }, surfDir: { value: core.dir },
+      surfA: { value: core.surfA }, surfB: { value: core.surfB }, surfC: { value: core.surfC }, surfDir: { value: core.dir },
       coreBox: { value: core.box }, coreTexel: { value: core.texel }, coreAxis: { value: new THREE.Vector2(...core.axis) },
     });
     sh.vertexShader = sh.vertexShader
@@ -301,7 +317,7 @@ export function patchTerrainMaterial(mat, groundMap) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D maskTex, tintTex, surfA, surfB, surfDir;
+        uniform sampler2D maskTex, tintTex, surfA, surfB, surfC, surfDir;
         uniform vec4 coreBox; uniform float coreTexel; uniform vec2 coreAxis;
         varying vec3 vWPos;
         ${NOISE}
@@ -331,6 +347,7 @@ export function patchTerrainMaterial(mat, groundMap) {
             if (dot(c2, c2) > 0.04) { float t = 0.5 * atan(c2.y, c2.x); dir = vec2(cos(t), sin(t)); }
             vec2 ab = vec2(dot(w, dir), dot(w, vec2(-dir.y, dir.x)));
             float cL = cover(A.r), cBr = cover(A.g), cAs = cover(A.b), cCo = cover(A.a), cGr = cover(B.r), cBd = cover(B.g);
+            float cSt = cover(texture2D(surfC, cuv).r);
             vec3 lawn = texture2D(tintTex, vMapUv).rgb * mottle;
             // brick: herringbone field, a course of brick on edge along each side (HALS
             // VA-63 p.299), or flat bands where flagged (colonnade outer edge)
@@ -344,8 +361,8 @@ export function patchTerrainMaterial(mat, groundMap) {
             vec3 grav = gravel(w);
             grav = mix(grav, edgeCourse(ab.x, dB.r, 0.2, 0.1), step(dB.r, 0.1));
             vec3 bed = mulch(w);
-            vec3 sum = lawn * cL + brick * cBr + asph * cAs + conc * cCo + grav * cGr + bed * cBd;
-            float tot = cL + cBr + cAs + cCo + cGr + cBd;
+            vec3 sum = lawn * cL + brick * cBr + asph * cAs + conc * cCo + grav * cGr + bed * cBd + sandstone(ab, w) * cSt;
+            float tot = cL + cBr + cAs + cCo + cGr + cBd + cSt;
             vec3 col = tot > 1.0 ? sum / tot : sum + diffuseColor.rgb * (1.0 - tot);
             // road paint, worn
             float wear = 0.7 + 0.3 * vnoise(w * 3.0);
@@ -361,7 +378,7 @@ export function patchTerrainMaterial(mat, groundMap) {
           }
         }`);
   };
-  mat.customProgramCacheKey = () => 'uvasim-terrain-v3';
+  mat.customProgramCacheKey = () => 'uvasim-terrain-v4';
 }
 
 export { PAVING };

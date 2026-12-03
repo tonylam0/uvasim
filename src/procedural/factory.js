@@ -147,7 +147,8 @@ export function buildFromInventory(area, terrain, bucket, colliders) {
     if (rec.name === 'Old Cabell Hall') { skipped.push([rec.id, 'hand-built landmark (oldcabell.js)']); continue; }
     if (rec.height.eave == null) { skipped.push([rec.id, 'UNVERIFIED height: footprint shown in GIS debug only']); continue; }
 
-    const arch = ARCHETYPES[rec.archetype] || ARCHETYPES['modern-academic'];
+    const base = ARCHETYPES[rec.archetype] || ARCHETYPES['modern-academic'];
+    const arch = rec.osm?.['building:material'] === 'brick' && base.kind === KIND.WALL_WIN ? { ...base, wall: STYLE.brickDeep, kind: KIND.BRICK_WIN } : base;
     const [cx, cz] = centroidOf(outer);
     const m = bucket(cx, cz);
     const v0 = m.pos.length;

@@ -13,7 +13,7 @@ export const LIDAR_FILE = new URL('../data/lidar-dsm.bin.gz', import.meta.url);
 const TERRAIN_FILE = new URL('../public/data/uva-terrain.bin', import.meta.url);
 export const ZBASE = 0, ZSCALE = 0.02; // stored height = ZBASE + value * ZSCALE (m, NAVD88)
 
-function loadTerrain() {
+export function loadTerrain() {
   const buf = readFileSync(TERRAIN_FILE);
   const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
   const [cols, rows, x0, z0, dx, dz, base, scale] = new Float32Array(ab, 0, 8);
@@ -166,4 +166,21 @@ export function lidarSampler() {
     return { gMin, gMax, eave: pct(edge, 0.5), ridge: pct(roof, 0.95), flat: pct(roof, 0.8), cover, cells };
   };
   return { measure, ground, at };
+}
+
+export function loadDsm() {
+  if (!existsSync(LIDAR_FILE)) return null;
+  const buf = gunzipSync(readFileSync(LIDAR_FILE));
+  const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+  const [COLS, ROWS, X0, Z0] = new Float64Array(ab, 0, 4);
+  const dsm = new Uint16Array(ab, 32, COLS * ROWS);
+  return {
+    X0, Z0, COLS, ROWS,
+    at(x, z) {
+      const c = Math.floor(x - X0), r = Math.floor(z - Z0);
+      if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return null;
+      const v = dsm[r * COLS + c];
+      return v ? ZBASE + v * ZSCALE : null;
+    },
+  };
 }

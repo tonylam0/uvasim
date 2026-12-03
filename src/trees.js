@@ -315,6 +315,7 @@ export function buildTrees(scene, pts, terrain) {
 
   return {
     calls: chunks.length,
+    chunks,
     update(camera) {
       const cx = camera.position.x, cz = camera.position.z;
       for (const ch of chunks) {
@@ -324,4 +325,48 @@ export function buildTrees(scene, pts, terrain) {
       }
     },
   };
+}
+
+const SHRUB_COLS = [['#46733a', '#4f7f3d', '#3f6a36'], ['#5b8a3f', '#668f44', '#527f3a'], ['#3a6448', '#42704f', '#365c42']];
+
+function makeShrub(seed) {
+  const r = rng(seed);
+  const centre = new THREE.Vector3(0, 0.55, 0);
+  const leafOf = (y) => 1 + THREE.MathUtils.clamp(y / 1.3, 0, 1) * 0.25;
+  const crown = [], cards = [];
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + r() * 0.6, rad = i ? 0.3 + r() * 0.2 : 0;
+    const s = i ? 0.42 + r() * 0.12 : 0.58;
+    const bx = Math.cos(a) * rad, by = 0.5 + (i ? (r() - 0.4) * 0.3 : 0.1), bz = Math.sin(a) * rad;
+    const g = crownBlob(1, s, i, 1);
+    g.translate(bx, by, bz);
+    crown.push(g);
+    cards.push(leafCards(r, bx, by, bz, s, Math.round(26 * (s / 0.5) ** 2), 0.16, centre, leafOf));
+  }
+  const cg = finishCrown(mergeGeometries(crown.map((g) => (g.index ? g.toNonIndexed() : g))), centre, 1, leafOf);
+  return mergeGeometries([cg, ...cards]);
+}
+
+export function buildShrubs(scene, pts, terrain) {
+  if (!pts.length) return null;
+  const geo = makeShrub(77);
+  const mat = treeMaterial();
+  const n = pts.length / 4;
+  const mesh = new THREE.InstancedMesh(geo, mat, n);
+  const r = rng(991);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const x = pts[i * 4], z = pts[i * 4 + 1], sc = pts[i * 4 + 2] / 0.85;
+    p.set(x, terrain.heightAt(x, z) - 0.05, z);
+    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * Math.PI * 2);
+    s.set(sc, sc * (0.8 + r() * 0.3), sc);
+    mesh.setMatrixAt(i, m.compose(p, q, s));
+    const pal = SHRUB_COLS[pts[i * 4 + 3] % SHRUB_COLS.length];
+    mesh.setColorAt(i, c.set(pal[Math.floor(r() * pal.length)]).multiplyScalar(0.94 + r() * 0.12));
+  }
+  mesh.computeBoundingSphere();
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaMap: leafTexture(), alphaTest: 0.5, side: THREE.DoubleSide });
+  scene.add(mesh);
+  return mesh;
 }

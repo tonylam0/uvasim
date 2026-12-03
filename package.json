@@ -18,7 +18,12 @@
     "pipeline:fetch": "node pipeline/fetch-sources.mjs",
     "pipeline:habs": "node pipeline/fetch-habs.mjs",
     "pipeline:inventory": "node pipeline/build-inventory.mjs",
-    "pipeline": "node pipeline/fetch-sources.mjs && node pipeline/build-inventory.mjs"
+    "pipeline": "node pipeline/fetch-sources.mjs && node pipeline/build-inventory.mjs",
+    "inspect": "node inspection/run.mjs",
+    "inspect:plan": "node inspection/plan.mjs",
+    "inspect:next": "node inspection/next.mjs",
+    "inspect:note": "node inspection/note.mjs",
+    "inspect:compare": "node inspection/compare-run.mjs"
   },
   "license": "ISC",
   "dependencies": {
@@ -34,6 +39,7 @@
     "jpeg-js": "^0.4.4",
     "laz-perf": "^0.0.7",
     "pbf": "^5.2.1",
+    "pngjs": "^7.0.0",
     "vite": "^8.4.1"
   },
   "type": "module"

@@ -10,7 +10,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildBuildings, Mesher, pointInRing, centroidOf, ringArea } from './buildings.js';
 import { buildRotunda, fountainBasin, groundWalls, templeFront, pathStairs, jeffersonStatue, JEFFERSON, LAWN_AXIS, LAWN_SIDE, ROTUNDA, COVERED } from './landmarks.js';
 import { buildingMaterial, shared } from './materials.js';
-import { buildTrees } from './trees.js';
+import { buildTrees, buildShrubs } from './trees.js';
+import { levelLawn, squareLawnFront } from './lawn.js';
+import { findCourts, paveCourts, snapToBed, courtBenches, courtShrubs } from './courts.js';
+import { createWater } from './water.js';
 import { buildFromInventory } from './procedural/factory.js';
 import { buildOldCabell, OLD_CABELL } from './oldcabell.js';
 import { STYLE } from './style/palette.js';
@@ -65,6 +68,7 @@ export function areaTest(area) {
 
 export function buildWorld(data, scene, terrain, area = null, groundMap = null) {
   const rand = mulberry32(1819); // founded 1819
+  const lawnLevels = levelLawn(terrain);
 
   // ---- buildings ----
   const meshers = new Map();
@@ -97,10 +101,14 @@ export function buildWorld(data, scene, terrain, area = null, groundMap = null) 
   const wings = terrace ? (data.ground?.roofs || []).map((f) => f[0])
     .filter((r) => Math.abs(ringArea(r)) > 300 && pointInRing(...centroidOf(r), terrace.p)) : [];
   buildRotunda(bucket, terrain, colliders, wings.length ? wings : terrace?.p, { outline: terrace?.p, groundMap });
-  // the east court's fountain (and any other small structure inside the terrace)
+  const courts = findCourts(data, terrace);
+  paveCourts(groundMap, courts);
+  squareLawnFront(groundMap);
+  courtBenches(bucket, terrain, colliders, courts);
+  const waters = [];
   if (terrace) for (const f of data.ground?.structures || []) {
     const r = f[0];
-    if (Math.abs(ringArea(r)) < 60 && pointInRing(...centroidOf(r), terrace.p)) fountainBasin(bucket(...centroidOf(r)), terrain, colliders, r);
+    if (Math.abs(ringArea(r)) < 60 && pointInRing(...centroidOf(r), terrace.p)) waters.push(createWater(scene, fountainBasin(bucket(...centroidOf(r)), terrain, colliders, r)));
   }
   addPorticos(data, terrain, bucket, colliders, inArea);
   jeffersonStatue(bucket, terrain, colliders, -LAWN_AXIS[0], -LAWN_AXIS[1]); // faces University Avenue
@@ -124,11 +132,14 @@ export function buildWorld(data, scene, terrain, area = null, groundMap = null) 
   tag(colliders, from, 's');
   const mat = buildingMaterial();
   let drawables = 0, tris = 0;
+  const buildingMeshes = [];
   for (const m of meshers.values()) {
     if (!m.count) continue;
     const mesh = new THREE.Mesh(m.toGeometry(), mat);
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
+    mesh.layers.enable(1);
+    buildingMeshes.push(mesh);
     scene.add(mesh);
     drawables++;
     tris += m.count / 3;
@@ -158,22 +169,26 @@ export function buildWorld(data, scene, terrain, area = null, groundMap = null) 
     const k = `${Math.floor(canopy[i] / 8)},${Math.floor(canopy[i + 1] / 8)}`;
     cgrid.set(k, true);
   }
+  const bedTaken = new Set();
   for (let i = 0; i < data.trees.length; i += 2) {
     const x = data.trees[i], z = data.trees[i + 1];
     if (cgrid.has(`${Math.floor(x / 8)},${Math.floor(z / 8)}`) || inBuilding(x, z, 1.5)) continue;
     // Rotunda garden courts: since 2016, small pruned ornamentals only (HSR 2022: hawthorns
     // at the west court's corners, multi-stem serviceberries in the east), not shade trees
     const court = terrace && pointInRing(x, z, terrace.p);
-    treePts.push(x, z, court ? 1.7 + rand() * 0.3 : 3 + rand() * 2, 0);
+    const bed = court ? snapToBed(courts, x, z, bedTaken) : null;
+    treePts.push(bed ? bed[0] : x, bed ? bed[1] : z, court ? 1.7 + rand() * 0.3 : 3 + rand() * 2, 0);
   }
   const trees = buildTrees(scene, treePts, terrain);
+  const shrubs = buildShrubs(scene, courtShrubs(courts), terrain);
+  if (shrubs) drawables++;
   drawables += trees.calls;
 
   // ---- street lamps + benches along walks ----
   const props = buildProps(scene, data, terrain, inBuilding, rand);
   drawables += props.calls;
 
-  return { colliders, landmarks, drawables, treeCount: treePts.length / 4, treePts, trees, buildingTris: tris, factory };
+  return { colliders, landmarks, drawables, treeCount: treePts.length / 4, treePts, trees, buildingTris: tris, factory, buildingMeshes, waters, shrubs, lawnLevels };
 }
 
 // Temple-front porticos the OSM footprints don't carry: the ten Lawn pavilions face

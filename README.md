@@ -14,6 +14,25 @@ npm run dev         # http://localhost:5173
 
 URL flags: `?debug` shows the perf HUD. `?t=11` sets the hour (default: always a fair spring afternoon, 15:00). `?god` starts in god's-eye view.
 
+## Visual inspection
+
+A virtual camera network that checks the world against UVA's own data, building by building. Design: `docs/superpowers/specs/2026-12-03-visual-inspection-design.md`.
+
+```bash
+npm run inspect:plan              # cameras from UVA FM footprints + entrances -> inspection/plans/<area>.json
+npm run inspect                   # headless capture of every camera, then compare + ledger + report
+npm run inspect -- --only uva-fm-2012      # one building (comma-separate several)
+npm run inspect -- --changed      # only buildings whose record or generated geometry changed
+npm run inspect:next              # prioritised work queue
+npm run inspect:note -- help      # record / close discrepancies, review, approve, add references
+```
+
+- Automatic checks: a flat top-down render against the VBMP aerial (edge agreement, best-fit offset; needs `npm run reference` once) and a height render against the 2015 lidar DSM (difference heatmap, roof-form signal). Colour is never scored.
+- Ledger: `inspection/ledger/<area>/<id>.json` (status ladder, discrepancies, references, history). Report: `reports/<area>-inspection.md`. Captures and composites are local only (`inspection/captures/`, `inspection/composites/`).
+- Dashboard: `npm run dev`, then `/inspect.html`. Clicking a camera or a discrepancy opens the game at that viewpoint (`?view=x,y,z,lx,ly,lz`, heights above ground; move to take over).
+- In game, `P` saves the current view as an extra inspection camera (dev server only).
+- Geography is never changed to match a picture: GIS footprints, positions and verified heights stay authoritative.
+
 ## Controls
 | Key | Action |
 |---|---|
@@ -26,6 +45,7 @@ URL flags: `?debug` shows the perf HUD. `?t=11` sets the hour (default: always a
 | Y | Minimap north-up |
 | ` | FPS / draw-call HUD |
 | H | Controls panel |
+| P | Save the view as an inspection camera (dev server) |
 
 ## Architecture
 | File | Role |

@@ -21,10 +21,15 @@ import { N8AOPostPass } from 'n8ao';
 import { GisDebug } from './debug/gisdebug.js';
 import { applyStyle, StyleGradeEffect, AtmosphereEffect } from './style/stylize.js';
 import { Dust } from './fx.js';
+import { runInspection, manualCapture } from './inspect/inspector.js';
+import { updateWater } from './water.js';
+import { runChecks } from './inspect/checks.js';
 
 applyStyle(); // before any material compiles
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+const INSPECT = params.has('inspect');
+if (INSPECT) params.set('shot', '');
 
 // ---------------- renderer ----------------
 const MAX_DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -151,8 +156,16 @@ composer.addPass(new EffectPass(camera,
 composer.addPass(new EffectPass(camera, new SMAAEffect()));
 
 setStatus('Compiling shaders…', 0.85);
+sky.update(camera, 0);
 if (params.has('shot')) renderer.compile(scene, camera); // headless: virtual time outruns async polling
 else await renderer.compileAsync(scene, camera);
+if (!INSPECT) {
+  setStatus('Warming up…', 0.95);
+  camera.position.set(player.pos.x + Math.sin(player.facing) * 8, player.pos.y + 3.4, player.pos.z + Math.cos(player.facing) * 8);
+  camera.lookAt(player.pos.x, player.pos.y + 1.45, player.pos.z);
+  sun.target.position.copy(player.pos);
+  composer.render(0);
+}
 setStatus('Ready', 1);
 $('loading').classList.add('done');
 
@@ -190,6 +203,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyG' && gis) gis.toggle();
   if (e.code === 'Backquote') $('fps').classList.toggle('show');
   if (e.code === 'KeyH') $('help').classList.toggle('show');
+  if (e.code === 'KeyP') pendingCapture = true;
 });
 addEventListener('keyup', (e) => {
   keys.delete(e.code);
@@ -362,8 +376,13 @@ function updateHud(dt, frameMs) {
 
 // ---------------- adaptive quality ----------------
 // Keeps ~60 fps: lower DPR when frames are slow, raise it back when there's headroom.
-let avgMs = 16.7, qualityT = 0;
+let avgMs = 16.7, qualityT = 0, warmFrames = 0;
 function adaptQuality(dt, ms) {
+  if (warmFrames < 180) {
+    warmFrames++;
+    avgMs = 16.7;
+    return;
+  }
   avgMs += (ms - avgMs) * 0.05;
   qualityT += dt;
   if (qualityT < 1.5) return;
@@ -380,11 +399,50 @@ function adaptQuality(dt, ms) {
 
 // ---------------- loop ----------------
 const lightDir = new THREE.Vector3();
+let pendingCapture = false;
+function toast(text) {
+  let el = $('toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'toast';
+    Object.assign(el.style, { position: 'fixed', left: '50%', bottom: '28px', transform: 'translateX(-50%)', padding: '8px 14px', borderRadius: '8px', background: 'rgba(20,24,32,.82)', color: '#fff', font: '500 13px "Inter Variable", sans-serif', zIndex: 50, transition: 'opacity .4s', pointerEvents: 'none' });
+    document.body.appendChild(el);
+  }
+  el.textContent = text;
+  el.style.opacity = '1';
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => { el.style.opacity = '0'; }, 1800);
+}
+function stepWorld(dt, fx, fy, fz, cam = camera) {
+  shared.time.value = (shared.time.value + dt) % 10000;
+  grass.update(cam);
+  world.trees.update(cam);
+  sky.update(cam, dt);
+  sun.shadow.intensity = sky.shadowStrength * 0.85;
+  shared.night.value = sky.night;
+  if (shared.lampMaterial) shared.lampMaterial.emissiveIntensity = sky.night * 4;
+  lightDir.copy(sky.sunDir);
+  if (lightDir.y < 0.24) { lightDir.y = 0.24; }
+  lightDir.normalize();
+  const texel = (SHADOW_HALF * 2) / sun.shadow.mapSize.x;
+  const sx = Math.round(fx / texel) * texel, sz = Math.round(fz / texel) * texel;
+  sun.target.position.set(sx, fy, sz);
+  sun.position.set(sx + lightDir.x * 150, fy + lightDir.y * 150, sz + lightDir.z * 150);
+  atmos.sync(cam, sky.sunDir, scene.fog.color, sky.hazeAway, sun.color, fy);
+  updateWater(renderer, scene, cam, [grass.mesh]);
+}
 // ?shot&cam=x,y,z,lx,ly,lz: fixed camera, no UI (headless screenshots / docs).
 const shotCam = params.get('cam')?.split(',').map(Number) ?? null;
 if (params.has('shot')) {
   document.body.classList.add('shot');
   $('overlay').classList.add('hidden');
+}
+const viewCam = params.get('view')?.split(',').map(Number) ?? null;
+let viewHold = !!viewCam;
+if (viewCam) {
+  const [vx, , vz, lx, , lz] = viewCam;
+  player.spawn(vx, vz, Math.atan2(-(lx - vx), -(lz - vz)));
+  camYaw = player.facing;
 }
 if (params.get('at')) {
   const [x, z, deg] = params.get('at').split(',').map(Number);
@@ -395,7 +453,8 @@ camTarget.set(player.pos.x, player.pos.y + 1.45, player.pos.z); // start the fol
 let last = performance.now();
 let frameMs = 16.7;
 
-renderer.setAnimationLoop(() => {
+if (INSPECT) runInspection({ renderer, scene, camera, composer, terrain, world, sky, player, params, stepWorld, area, checks: () => runChecks({ world, area, terrain }) }).catch((e) => { console.error('[inspect] failed', e); fetch('/__inspect/done', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ area: params.get('inspect'), run: params.get('run'), error: String(e?.stack || e) }) }); });
+else renderer.setAnimationLoop(() => {
   const now = performance.now();
   frameMs = now - last;
   const dt = Math.min(frameMs / 1000, 1 / 20); // clamp: no tunnelling after tab switch
@@ -414,35 +473,25 @@ renderer.setAnimationLoop(() => {
     camKick = Math.max(camKick, 0.022 * Math.min(f.strength, 1));
   }
   player.footfalls.length = 0;
-  if (shotCam) {
-    // heights are relative to the terrain under each point
-    camera.position.set(shotCam[0], terrain.heightAt(shotCam[0], shotCam[2]) + shotCam[1], shotCam[2]);
-    camera.lookAt(shotCam[3], terrain.heightAt(shotCam[3], shotCam[5]) + shotCam[4], shotCam[5]);
+  const pose = shotCam || (viewHold ? viewCam : null);
+  if (viewHold && (input.x || input.z || locked)) viewHold = false;
+  if (pose) {
+    camera.position.set(pose[0], terrain.heightAt(pose[0], pose[2]) + pose[1], pose[2]);
+    camera.lookAt(pose[3], terrain.heightAt(pose[3], pose[5]) + pose[4], pose[5]);
+    if (viewHold) player.root.visible = false;
   } else updateCamera(dt);
-  shared.time.value = (shared.time.value + dt) % 10000;
-  grass.update(camera);
-  world.trees.update(camera);
-
-  // Sun/moon: below the horizon we keep a dim "moonlight" from above so the world stays readable.
-  sky.update(camera, dt);
-  sun.shadow.intensity = sky.shadowStrength * 0.85; // shade keeps cool sky colour, not black
-  shared.night.value = sky.night;
-  if (shared.lampMaterial) shared.lampMaterial.emissiveIntensity = sky.night * 4;
-  lightDir.copy(sky.sunDir);
-  if (lightDir.y < 0.24) { lightDir.y = 0.24; } // low sun, long shadows
-  lightDir.normalize();
-  const texel = (SHADOW_HALF * 2) / sun.shadow.mapSize.x;
-  const fx = Math.round(player.pos.x / texel) * texel, fz = Math.round(player.pos.z / texel) * texel;
-  sun.target.position.set(fx, player.pos.y, fz);
-  sun.position.set(fx + lightDir.x * 150, player.pos.y + lightDir.y * 150, fz + lightDir.z * 150);
+  stepWorld(dt, player.pos.x, player.pos.y, player.pos.z);
 
   minimap.draw(player.pos.x, player.pos.z, camYaw, player.facing);
   gis?.update(player.pos.x, player.pos.z);
-  atmos.sync(camera, sky.sunDir, scene.fog.color, sky.hazeAway, sun.color, player.pos.y);
   dust.update(dt, camera, renderer);
-  composer.render(dt);
-  updateHud(dt, frameMs);
   adaptQuality(dt, frameMs);
+  composer.render(dt);
+  if (pendingCapture) {
+    pendingCapture = false;
+    manualCapture({ renderer, camera, terrain, area, sky }).then((r) => toast(r?.error ? 'Capture failed (dev server only)' : `Saved view ${r.id || ''}`));
+  }
+  updateHud(dt, frameMs);
 });
 
 if (params.has('debug')) $('fps').classList.add('show');

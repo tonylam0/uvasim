@@ -10,7 +10,7 @@
 //     Plus a direction map (walk direction, so brick bonds and slab joints follow the
 //     walk) and a flag map (chip-seal alleys, banded brick).
 import * as THREE from 'three';
-import { PALETTE, rotundaParts } from './world.js';
+import { PALETTE, rotundaParts, pointInRing } from './world.js';
 
 const MAX_TEX = 4096;
 const CORE_PX = 4096, CORE_MAX_SCALE = 6, CORE_MARGIN = 220; // px, px/m, m around the area
@@ -27,7 +27,9 @@ const MATERIAL = {
   water: null, asphalt: 'asphalt', noParking: 'asphalt', concrete: 'concrete', walkDoc: 'brick', gardenWalk: 'gravel',
   'path:a': 'asphalt', 'path:g': 'gravel', 'path:w': null, 'path:c': 'concrete', 'path:b': 'brick',
   osmRoad: 'asphalt', osmPath: 'brick', paintWhite: 'white', paintYellow: 'yellow', footprint: null, outline: 'concrete',
+  stoneDoc: 'stone',
 };
+const PAVE_LAYER = { brick: 'walkDoc', concrete: 'concrete', bed: 'bed', stone: 'stoneDoc', lawn: 'turf' };
 const SOFT = new Set(['ground', 'area:grass', 'area:wood', 'area:pitch', 'turf', 'groundcover', 'forest', 'garden', 'planting', 'athletic', 'area:water', 'water', 'bed']);
 const PAINT = new Set(['white', 'yellow']);
 const RGB = ['#ff0000', '#00ff00', '#0000ff'];
@@ -82,6 +84,50 @@ export function buildGroundMap(data, terrain, renderer, area = null) {
     if (e[2] > 0) beds.push(f.map((r) => r.map((v, i) => (i % 2 ? z + (v - z) * e[2] : x + (v - x) * e[2]))));
   }
   const inRotunda = rotundaParts(data);
+  const walkBrick = new Set(), walkMixed = [];
+  if (G?.walk?.length && uva.length) {
+    const CELLM = 10, grid = new Map();
+    for (const r of uva) {
+      const p = r.p;
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const L = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]), n = Math.max(1, Math.round(L));
+        for (let k = 0; k < n; k++) {
+          const t = (k + 0.5) / n, x = p[i] + (p[i + 2] - p[i]) * t, z = p[i + 1] + (p[i + 3] - p[i + 1]) * t;
+          const key = `${Math.floor(x / CELLM)},${Math.floor(z / CELLM)}`;
+          if (!grid.has(key)) grid.set(key, []);
+          grid.get(key).push(x, z, L / n, r.m === 'b' ? 1 : 0, r);
+        }
+      }
+    }
+    const inside = (f, x, z) => f.reduce((a, ring) => (pointInRing(x, z, ring) ? !a : a), false);
+    const brickGrounds = data.areas.filter((a) => a.n === 'The Lawn').map((a) => a.p);
+    for (const f of G.walk) {
+      const r = f[0];
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); z0 = Math.min(z0, r[i + 1]); z1 = Math.max(z1, r[i + 1]); }
+      let brick = 0, known = 0;
+      const lines = new Set();
+      for (let cx = Math.floor(x0 / CELLM); cx <= Math.floor(x1 / CELLM); cx++)
+        for (let cz = Math.floor(z0 / CELLM); cz <= Math.floor(z1 / CELLM); cz++) {
+          const a = grid.get(`${cx},${cz}`);
+          if (a) for (let i = 0; i < a.length; i += 5) {
+            if (a[i] < x0 || a[i] > x1 || a[i + 1] < z0 || a[i + 1] > z1 || a[i + 4].m === 'u' || !inside(f, a[i], a[i + 1])) continue;
+            known += a[i + 2];
+            if (a[i + 3]) { brick += a[i + 2]; lines.add(a[i + 4]); }
+          }
+        }
+      if (!known) {
+        let cx = 0, cz = 0;
+        for (let i = 0; i < r.length; i += 2) { cx += r[i]; cz += r[i + 1]; }
+        cx /= r.length / 2; cz /= r.length / 2;
+        if (brickGrounds.some((p) => pointInRing(cx, cz, p))) walkBrick.add(f);
+        continue;
+      }
+      if (!brick) continue;
+      if (brick / known >= 0.8) walkBrick.add(f);
+      else walkMixed.push({ f, lines: [...lines] });
+    }
+  }
   const paved = []; // pave() calls: painted into every map
   const ASPHALT = ['roads', 'parking', 'drive'];
   const ROUGH = '#93a94f';
@@ -135,7 +181,13 @@ export function buildGroundMap(data, terrain, renderer, area = null) {
       P.restore();
     }
     if (G) {
-      P.fillEach(G.walk, col('concrete'));
+      for (const f of G.walk) P.fill(f, col(walkBrick.has(f) ? 'walkDoc' : 'concrete'));
+      const wb = col('walkDoc');
+      if (wb) for (const { f, lines } of walkMixed) {
+        P.clip(f);
+        for (const r of lines) P.line(r.p, (r.w + 0.6) * P.scale, wb);
+        P.restore();
+      }
       // painted lines: parking stalls, road markings, centre lines, stop bars
       ctx.lineCap = 'butt';
       const pw = (m) => Math.max(m * P.scale, 0.8);
@@ -162,7 +214,7 @@ export function buildGroundMap(data, terrain, renderer, area = null) {
     if (!G) for (const b of data.outlines || []) P.fill([b.p], col('outline'));
     const fp = col('footprint');
     if (fp) for (const b of data.buildings) { if (b.t === 'roof' || b.m > 0 || inRotunda(b)) continue; P.fill([b.p], fp); }
-    for (const v of paved) P.fill([v.ring], col('pave', v));
+    for (const v of paved) P.fill(v.rings, col('pave', v));
   };
 
   // ---- colour map (minimap + far field) ----
@@ -189,8 +241,8 @@ export function buildGroundMap(data, terrain, renderer, area = null) {
   paintColour();
 
   // ---- legacy mask (R lawn, G brick, B asphalt) for the far field ----
-  const maskOf = (channels) => (k) => {
-    if (k === 'pave') k = 'walkDoc';
+  const maskOf = (channels) => (k, v) => {
+    if (k === 'pave') k = PAVE_LAYER[v?.kind] || 'walkDoc';
     const m = MATERIAL[k];
     if (PAINT.has(m)) return null;
     const i = channels.indexOf(m);
@@ -272,11 +324,15 @@ export function buildGroundMap(data, terrain, renderer, area = null) {
     for (let i = 0; i < n * n; i++) { A[i * 4 + 3] = pB[i * 4]; B[i * 4] = pB[i * 4 + 1]; B[i * 4 + 1] = pB[i * 4 + 2]; }
     // road paint: thin lines stay sharp (no blur), footprints blank them
     paintAll(P, (k) => {
-      const m = MATERIAL[k === 'pave' ? 'walkDoc' : k];
+      const m = MATERIAL[k];
       return m === 'white' ? '#ff0000' : m === 'yellow' ? '#00ff00' : k === 'ground' || k === 'footprint' ? '#000000' : null;
     });
     const pP = read(0.5);
     for (let i = 0; i < n * n; i++) { B[i * 4 + 2] = pP[i * 4]; B[i * 4 + 3] = pP[i * 4 + 1]; }
+    paintAll(P, maskOf(['stone']));
+    const pC = read(BLUR);
+    const C = new Uint8Array(n * n);
+    for (let i = 0; i < n * n; i++) C[i] = pC[i * 4];
 
     // direction map: R, G = (cos 2θ, sin 2θ) of the walk direction; (128,128) = none
     const dn = Math.round(n / DIR_DIV), ds = cs / DIR_DIV;
@@ -297,19 +353,20 @@ export function buildGroundMap(data, terrain, renderer, area = null) {
         DP.line([p[i], p[i + 1], p[i + 2], p[i + 3]], (r.w + 3) * ds, dirCol(dx, dz));
       }
     }
-    for (const v of paved) if (v.dir) DP.fill([v.ring], dirCol(v.dir[0], v.dir[1]));
+    for (const v of paved) if (v.dir) DP.fill(v.rings, dirCol(v.dir[0], v.dir[1]));
     const pD = d.getImageData(0, 0, dn, dn).data;
     // flag map: R chip-seal alleys (drives inside the gardens), G banded brick
     d.fillStyle = '#000';
     d.fillRect(0, 0, dn, dn);
     if (G && S?.alleys) for (const g of gardens) { DP.clip([g]); for (const k of ['drive', 'roads']) DP.fillEach(G[k], '#ff0000'); DP.restore(); }
-    for (const v of paved) if (v.bond === 'band') DP.fill([v.ring], '#00ff00');
+    for (const v of paved) if (v.bond === 'band') DP.fill(v.rings, '#00ff00');
     const pF = d.getImageData(0, 0, dn, dn).data;
     const D = new Uint8Array(dn * dn * 4);
     for (let i = 0; i < dn * dn; i++) { D[i * 4] = pD[i * 4]; D[i * 4 + 1] = pD[i * 4 + 1]; D[i * 4 + 2] = pF[i * 4]; D[i * 4 + 3] = pF[i * 4 + 1]; }
 
-    const tex = (arr, size, filter = THREE.LinearMipmapLinearFilter) => {
-      const t = new THREE.DataTexture(arr, size, size, THREE.RGBAFormat, THREE.UnsignedByteType);
+    const tex = (arr, size, filter = THREE.LinearMipmapLinearFilter, format = THREE.RGBAFormat) => {
+      const t = new THREE.DataTexture(arr, size, size, format, THREE.UnsignedByteType);
+      if (format === THREE.RedFormat) t.unpackAlignment = 1;
       t.generateMipmaps = filter === THREE.LinearMipmapLinearFilter;
       t.minFilter = filter;
       t.magFilter = THREE.LinearFilter;
@@ -319,23 +376,28 @@ export function buildGroundMap(data, terrain, renderer, area = null) {
       return t;
     };
     core = {
-      surfA: tex(A, n), surfB: tex(B, n), dir: tex(D, dn, THREE.LinearFilter),
+      surfA: tex(A, n), surfB: tex(B, n), surfC: tex(C, n, THREE.LinearMipmapLinearFilter, THREE.RedFormat), dir: tex(D, dn, THREE.LinearFilter),
       box: new THREE.Vector4(cox, coz, coreBox.size, coreBox.size), texel: 1 / cs, axis,
     };
     return core;
   };
 
   /**
-   * Paves a pad (ring in world x, z): brick in every map, no grass. `col` (CSS colour)
-   * sets its colour-map tint; `opts.dir` ([x, z]) the bond direction; `opts.bond` 'band'
-   * for brick laid flat in bands. Call before the terrain is built.
+   * Paves a pad (one ring, or a list of rings filled even-odd, in world x, z): no grass.
+   * `opts.kind`: 'brick' (default), 'concrete', 'stone' (sawn sandstone or marble) or 'bed'
+   * (mulched planting bed). `col` (CSS colour) sets its colour-map tint; `opts.dir`
+   * ([x, z]) the bond direction; `opts.bond` 'band' for brick laid flat in bands.
+   * Later calls paint over earlier ones. Call before the terrain is built.
    */
+  const KIND_COL = { brick: null, concrete: colours.concrete, stone: '#d8ccae', bed: colours.bed, lawn: colours.turf };
   const pave = (ring, col = null, opts = {}) => {
     if (core) console.warn('groundMap.pave() after the surface maps were built: not in the detail maps');
-    paved.push({ ring, col, kind: 'brick', ...opts });
+    const rings = Array.isArray(ring[0]) ? ring : [ring];
+    const kind = opts.kind || 'brick';
+    paved.push({ rings, col, ...opts, kind });
     const P = painter(c, ox, oz, scale);
-    P.fill([ring], col || colours['area:plaza']);
-    painter(mask.getContext('2d'), ox, oz, scale).fill([ring], RGB[1]);
+    P.fill(rings, col || KIND_COL[kind] || colours['area:plaza']);
+    painter(mask.getContext('2d'), ox, oz, scale).fill(rings, kind === 'brick' ? RGB[1] : kind === 'lawn' ? RGB[0] : '#000000');
     texture.needsUpdate = true;
     maskTexture.needsUpdate = true;
   };
