@@ -571,7 +571,7 @@ export class Player {
       // airborne: arms lift and open; anticipation: arms back; skid: arms forward to brace
       sh = mix(sh, 0.5, air * 0.6) - ant * 0.6 + skid * 0.9;
       arm.upper.rotation.x = sh;
-      arm.upper.rotation.z = (arm === this.armL ? -1 : 1) * (0.06 + air * 0.35 + w * 0.05);
+      arm.upper.rotation.z = (arm === this.armL ? -1 : 1) * (0.06 + air * 0.35 + w * 0.35);
       arm.fore.rotation.x = el;
     }
 
