@@ -29,11 +29,15 @@ const X0 = Math.floor(tx(w)), X1 = Math.floor(tx(e)), Y0 = Math.floor(ty(n)), Y1
 // layer -> output key (polygons), with optional _symbol filter
 const POLY = {
   'Sidewalk/Walking Path': 'walk',
-  Drive: 'drive',
+  'Sidewalk/Walking Path - Close In': 'walk',
   'Parking Lots Boundary': 'parking',
+  Parking_Non_UVA: 'parking',
   'Merged Roads Boundary': 'roads',
+  'MainRoads 36000 - 2260': 'roads',
+  'MainRoads >36000': 'roads',
   'Bodies of Water': 'water',
-  'Athletic Field/Court': 'athletic',
+  Cemetery: 'turf',
+  Boundary: 'campus',
   Structures: 'structures',
   Walls: 'walls',
   'No Parking:1': 'noParking',
@@ -50,12 +54,18 @@ const LINES = {
   PavementMarkingsLines: 'markings', 'PavementMarkingsLines_Close In': 'markings',
   PavementMarkingsCenterLines: 'centerlines', PavementMarkingsLines_Stopbar: 'stopbars',
   'Sports Lines_High': 'sportLines',
+  Trails: 'trails',
 };
-// Landscape_Maintained classes (by the map's own colours): 5, 6 brown = planting beds /
-// mulch; 1 dark green = groundcover; the rest is mown turf.
-const LANDSCAPE = { 5: 'beds', 6: 'beds', 1: 'groundcover' };
+const LANDSCAPE = { 1: 'forest', 2: 'garden', 5: 'beds', 6: 'planting' };
+const CLASSED = {
+  'Landscape_Maintained': (s) => LANDSCAPE[s] || 'turf',
+  Drive: (s) => (s === 1 ? 'unpaved' : 'drive'),
+  'Athletic Field/Court': (s) => ['turfBlue', 'turfArt', 'courtHard', 'courtHard', 'athletic', 'sand', 'track', 'courtHard'][s] || 'athletic',
+  Sportsfields_Polygons_High: (s) => ({ 0: 'courtHard', 1: 'courtOrange', 2: 'courtOrange', 6: 'courtOrange', 7: 'sand', 8: 'courtOrange' })[s],
+  'South Lawn Bridge Field': (s) => ['turfArt', 'courtHard', 'courtHard', 'athletic', 'sand', 'track'][s],
+};
 
-const out = { walk: [], drive: [], parking: [], roads: [], water: [], athletic: [], structures: [], walls: [], beds: [], groundcover: [], turf: [], steps: [], bushes: [],
+const out = { walk: [], drive: [], unpaved: [], campus: [], forest: [], garden: [], planting: [], turfBlue: [], turfArt: [], courtHard: [], courtOrange: [], sand: [], track: [], trails: [], parking: [], roads: [], water: [], athletic: [], structures: [], walls: [], beds: [], groundcover: [], turf: [], steps: [], bushes: [],
   noParking: [], roofs: [], footprints: [], roofSlate: [], roofMetal: [], roofGreen: [], roofGlass: [], stalls: [], markings: [], centerlines: [], stopbars: [], sportLines: [] };
 
 /** Sutherland-Hodgman clip of a ring to the tile square [0, ext]: drops the tile buffer, so
@@ -152,7 +162,7 @@ for (const [x, y] of jobs) {
     }
   };
   for (const [layer, key] of Object.entries(POLY)) polys(layer, key);
-  polys('Landscape_Maintained', null, (sym) => LANDSCAPE[sym] || 'turf');
+  for (const [layer, fn] of Object.entries(CLASSED)) polys(layer, null, fn);
   const segs = (layer, key) => {
     const st = t.layers[layer];
     if (st) for (let i = 0; i < st.length; i++) {

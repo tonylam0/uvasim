@@ -109,7 +109,7 @@ export class FullMap {
   drawLabels() {
     const { ctx, view } = this, ppm = view.ppm;
     const KINDS = [
-      ['district', 0, 0.75, '700 19px', 0.12],
+      ['district', 0, 0.3, '700 19px', 0.12],
       ['area', 0.3, 2.2, '600 13.5px', 0.04],
       ['building', 0.85, 99, '600 12.5px', 0],
       ['road', 1.1, 99, '600 10.5px', 0.1],
@@ -182,17 +182,26 @@ export class FullMap {
     ctx.restore();
     this.drawLabels();
 
-    // player
     const px = this.w / 2 + (this.player.x - view.x) * view.ppm, py = this.h / 2 + (this.player.z - view.z) * view.ppm;
     ctx.save();
     ctx.translate(px, py);
-    ctx.fillStyle = 'rgba(229,114,0,0.18)';
-    ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.save();
     ctx.rotate(-this.player.facing);
-    ctx.beginPath();
-    ctx.moveTo(0, -12); ctx.lineTo(8.5, 9); ctx.lineTo(0, 4.5); ctx.lineTo(-8.5, 9); ctx.closePath();
-    ctx.fillStyle = '#e57200'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5;
-    ctx.stroke(); ctx.fill();
+    const cone = ctx.createRadialGradient(0, 0, 6, 0, 0, 46);
+    cone.addColorStop(0, 'rgba(229,114,0,0.55)');
+    cone.addColorStop(1, 'rgba(229,114,0,0)');
+    ctx.fillStyle = cone;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 46, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 1;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = '#e57200';
+    ctx.beginPath(); ctx.arc(0, 0, 10.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(0, -3.6, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-5.6, 6.2); ctx.quadraticCurveTo(-5.4, 0.6, 0, 0.6); ctx.quadraticCurveTo(5.4, 0.6, 5.6, 6.2); ctx.closePath(); ctx.fill();
     ctx.restore();
 
     // scale bar

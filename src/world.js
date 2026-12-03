@@ -104,26 +104,10 @@ export function buildWorld(data, scene, terrain, area = null, groundMap = null) 
   tag(colliders, 0, 'b');
   const inBuilding = footprintTest(colliders);
   // Stairs: every flight drawn on UVA's basemap (exact position, width, step count, tread),
-  // plus UVA path-survey stair points the basemap doesn't cover. Material from the
-  // nearest surveyed path.
   const flights = data.ground?.flights || [];
   const near = (list, x, z, r) => list.some((f) => Math.abs(f.x - x) < r && Math.abs(f.z - z) < r && Math.hypot(f.x - x, f.z - z) < r);
-  const pathMat = (x, z) => {
-    let best = null, bd = 3;
-    for (const p of data.uvaPaths || []) {
-      const q = p.p;
-      for (let i = 0; i + 3 < q.length; i += 2) {
-        const ax = q[i], az = q[i + 1], ex = q[i + 2] - ax, ez = q[i + 3] - az;
-        if (Math.abs(ax - x) > 60 || Math.abs(az - z) > 60) continue;
-        const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1)));
-        const d = Math.hypot(ax + ex * t - x, az + ez * t - z);
-        if (d < bd) { bd = d; best = p.m; }
-      }
-    }
-    return best;
-  };
   const stairList = [
-    ...flights.map((f) => ({ ...f, m: pathMat(f.x, f.z) })),
+    ...flights.map((f) => ({ ...f, m: 'c' })),
     ...(data.stairs || []).filter((s) => !near(flights, s.x, s.z, 4)),
   ];
   let from = colliders.length;
@@ -155,7 +139,6 @@ export function buildWorld(data, scene, terrain, area = null, groundMap = null) 
 
   // ---- trees: UVA's grounds tree inventory first, then crowns found in aerial
   // imagery (woods and private land), then OSM-mapped trees not already covered ----
-  // treePts: x, z, crown radius, kind (0 deciduous, 1 evergreen)
   const treePts = [];
   const inv = data.uvaTrees || [];
   for (let i = 0; i < inv.length; i += 4) {

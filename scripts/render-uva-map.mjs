@@ -61,6 +61,7 @@ let bx0 = Infinity, bz0 = Infinity, bx1 = -Infinity, bz1 = -Infinity;
 for (const r of rings) for (const p of r) { bx0 = Math.min(bx0, p.x); bz0 = Math.min(bz0, p.z); bx1 = Math.max(bx1, p.x); bz1 = Math.max(bz1, p.z); }
 const span = TILE * MPP;
 const x0 = Math.floor(bx0 / span) * span, z0 = Math.floor(bz0 / span) * span;
+const SHIFT_X = 0.5, SHIFT_Z = 1.0;
 const nx = Math.ceil((bx1 - x0) / span), nz = Math.ceil((bz1 - z0) / span);
 
 // tiles touching the campus: a ring vertex inside, or a sample point inside a ring
@@ -91,7 +92,7 @@ async function buildLabels() {
   const add = (k, text, x, z, a = 0, len = 0) => {
     text = String(text || '').trim();
     if (!text || text === 'null' || x < x0 || z < z0 || x > x0 + nx * span || z > z0 + nz * span) return;
-    out.push({ k, t: text, x: +x.toFixed(1), z: +z.toFixed(1), ...(k === 'road' ? { a: +a.toFixed(3), len: Math.round(len) } : {}) });
+    out.push({ k, t: text, x: +(x + SHIFT_X).toFixed(1), z: +(z + SHIFT_Z).toFixed(1), ...(k === 'road' ? { a: +a.toFixed(3), len: Math.round(len) } : {}) });
   };
   for (let x = xa; x <= xb; x++) for (let y = ya; y <= yb; y++) {
     const r = await fetch(`${BASE}tile/${Z}/${y}/${x}.pbf`);
@@ -161,7 +162,7 @@ const server = createServer((req, res) => {
         source: 'UVA GES VTP_UVABasemap_Stylized (FM visitor map basemap), rendered with its own style',
         url: 'https://experience.arcgis.com/experience/639b06bf0169460fb5d6a1d5048a4ae3',
         rendered: new Date().toISOString().slice(0, 10),
-        x0, z0, mpp: MPP, tile: TILE, nx, nz, l1Mpp: MPP * OV, nx1: Math.ceil(nx / OV), nz1: Math.ceil(nz / OV), baseMpp: MPP * OV * 4,
+        x0: x0 + SHIFT_X, z0: z0 + SHIFT_Z, mpp: MPP, tile: TILE, nx, nz, l1Mpp: MPP * OV, nx1: Math.ceil(nx / OV), nz1: Math.ceil(nz / OV), baseMpp: MPP * OV * 4,
         ...valid, // tiles holding some campus (levels 0 and 1); everything off campus is transparent
       }, null, 1));
       console.log(`done: ${saved} images in public/map/`);

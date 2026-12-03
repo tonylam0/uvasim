@@ -9,9 +9,6 @@
 //     read the distance to an edge (brick borders, tooled concrete edges) from the slope.
 //     Plus a direction map (walk direction, so brick bonds and slab joints follow the
 //     walk) and a flag map (chip-seal alleys, banded brick).
-// Materials follow the data first (UVA path survey); where it is silent, the area
-// inventory's documented defaults (HALS VA-63: herringbone brick walks, gravel garden
-// paths, chip-seal alleys) fill in.
 import * as THREE from 'three';
 import { PALETTE, rotundaParts } from './world.js';
 
@@ -25,11 +22,13 @@ const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 const MATERIAL = {
   ground: 'lawn', 'area:grass': 'lawn', 'area:wood': 'lawn', 'area:pitch': 'lawn', 'area:parking': 'asphalt',
   'area:water': null, 'area:plaza': 'brick', turf: 'lawn', groundcover: 'lawn', bed: 'bed', athletic: 'lawn',
+  forest: 'lawn', garden: 'lawn', planting: 'lawn', unpaved: 'gravel', trail: 'gravel',
+  turfArt: null, turfBlue: null, courtHard: null, courtOrange: null, sand: null, track: null,
   water: null, asphalt: 'asphalt', noParking: 'asphalt', concrete: 'concrete', walkDoc: 'brick', gardenWalk: 'gravel',
   'path:a': 'asphalt', 'path:g': 'gravel', 'path:w': null, 'path:c': 'concrete', 'path:b': 'brick',
   osmRoad: 'asphalt', osmPath: 'brick', paintWhite: 'white', paintYellow: 'yellow', footprint: null, outline: 'concrete',
 };
-const SOFT = new Set(['ground', 'area:grass', 'area:wood', 'area:pitch', 'turf', 'groundcover', 'athletic', 'area:water', 'water', 'bed']);
+const SOFT = new Set(['ground', 'area:grass', 'area:wood', 'area:pitch', 'turf', 'groundcover', 'forest', 'garden', 'planting', 'athletic', 'area:water', 'water', 'bed']);
 const PAINT = new Set(['white', 'yellow']);
 const RGB = ['#ff0000', '#00ff00', '#0000ff'];
 
@@ -58,6 +57,7 @@ function painter(ctx, ox, oz, scale) {
       ctx.stroke();
     },
     clip(rings) { ctx.save(); ctx.beginPath(); trace(rings); ctx.clip('evenodd'); },
+    clipOut(rings) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height); trace(rings); ctx.clip('evenodd'); },
     restore() { ctx.restore(); },
   };
 }
@@ -72,13 +72,25 @@ export function buildGroundMap(data, terrain, renderer, area = null) {
   const boundary = S ? (area.boundary || []).flat() : [];
   const gardens = S?.gardens?.rings || [];
   const uva = data.uvaPaths || [];
+  const BED_SCALE = [[-86.2, 154.1, 0.6]];
+  const centroid = (r) => { let x = 0, z = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; z += r[i + 1]; } return [x / (r.length / 2), z / (r.length / 2)]; };
+  const beds = [];
+  for (const f of G?.beds || []) {
+    const [x, z] = centroid(f[0]);
+    const e = BED_SCALE.find(([a, b]) => Math.hypot(x - a, z - b) < 2);
+    if (!e) { beds.push(f); continue; }
+    if (e[2] > 0) beds.push(f.map((r) => r.map((v, i) => (i % 2 ? z + (v - z) * e[2] : x + (v - x) * e[2]))));
+  }
   const inRotunda = rotundaParts(data);
   const paved = []; // pave() calls: painted into every map
   const ASPHALT = ['roads', 'parking', 'drive'];
+  const ROUGH = '#93a94f';
   const colours = {
-    ground: hex(PALETTE.ground), 'area:grass': hex(PALETTE.grass), 'area:wood': hex(PALETTE.wood), 'area:pitch': hex(PALETTE.pitch),
+    ground: ROUGH, 'area:grass': ROUGH, 'area:wood': hex(PALETTE.wood), 'area:pitch': hex(PALETTE.pitch),
     'area:parking': hex(PALETTE.parking), 'area:water': hex(PALETTE.water), 'area:plaza': hex(PALETTE.path),
-    turf: hex(PALETTE.grass), groundcover: '#4f6e3a', bed: '#5e4a38', athletic: hex(PALETTE.pitch), water: hex(PALETTE.water),
+    turf: hex(PALETTE.grass), groundcover: '#4f6e3a', forest: '#5b7a34', garden: '#6c9a3e', planting: '#56703a',
+    unpaved: '#a39680', trail: '#a8967a',
+    turfArt: '#4c8a43', turfBlue: '#2c6aa6', courtHard: '#4f7e66', courtOrange: '#c4622f', sand: '#dcc79c', track: '#b4513f', bed: '#5e4a38', athletic: hex(PALETTE.pitch), water: hex(PALETTE.water),
     asphalt: hex(PALETTE.road), noParking: '#6e7176', concrete: '#c3bfb5', walkDoc: hex(PALETTE.path), gardenWalk: '#b8a684',
     'path:a': '#5d6066', 'path:g': '#b8a684', 'path:w': '#7a5c40', 'path:c': '#b9b4aa', 'path:b': hex(PALETTE.path),
     osmRoad: hex(PALETTE.road), osmPath: hex(PALETTE.path), paintWhite: 'rgba(238, 238, 232, 0.9)', paintYellow: 'rgba(226, 190, 60, 0.9)',
@@ -94,34 +106,36 @@ export function buildGroundMap(data, terrain, renderer, area = null) {
     ctx.fillStyle = col('ground') || '#000';
     ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     // big areas first so small ones (pitches inside parks) paint over them
-    for (const a of [...data.areas].sort((p, q) => q.p.length - p.p.length)) P.fill([a.p], col('area:' + a.k) ?? col('area:grass'));
+    const OSM_ONLY = new Set(['parking', 'plaza', 'pitch', 'water']);
+    for (const a of [...data.areas].sort((p, q) => q.p.length - p.p.length)) {
+      if (G && OSM_ONLY.has(a.k)) continue;
+      P.fill([a.p], col('area:' + a.k) ?? col('area:grass'));
+    }
     if (G) {
       P.fillEach(G.turf, col('turf'));
+      P.fillEach(G.forest, col('forest'));
+      P.fillEach(G.garden, col('garden'));
       P.fillEach(G.groundcover, col('groundcover'));
-      P.fillEach(G.beds, col('bed'));
+      P.fillEach(beds, col('bed'));
+      P.fillEach(G.planting, col('planting'));
       P.fillEach(G.athletic, col('athletic'));
+      for (const k of ['turfArt', 'turfBlue', 'courtHard', 'track', 'sand', 'courtOrange']) P.fillEach(G[k], col(k));
       P.fillEach(G.water, col('water'));
+      P.fillEach(G.unpaved, col('unpaved'));
       for (const k of ASPHALT) P.fillEach(G[k], col('asphalt'));
       P.fillEach(G.noParking, col('noParking'));
+      if (G.trails?.length) { ctx.lineCap = 'round'; P.segs(G.trails, col('trail'), Math.max(1.2 * P.scale, 1)); }
     }
     noise?.(ctx);
     ctx.lineCap = ctx.lineJoin = 'round';
-    if (G) {
-      // walk material inside the basemap's exact walk outlines: the documented default
-      // (brick in the study area, gravel in the Pavilion gardens, concrete elsewhere),
-      // then OSM brick plazas, then UVA's surveyed materials (centre lines widened to fill
-      // the outline, clipped to it). Unsurveyed lines ('u') leave the default.
-      P.clip(G.walk.flat());
-      const c0 = col('concrete');
-      if (c0) { ctx.fillStyle = c0; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); }
-      if (boundary.length) P.fill(boundary, col('walkDoc'));
-      for (const g of gardens) P.fill([g], col('gardenWalk'));
-      for (const a of data.areas) if (a.k === 'plaza') P.fill([a.p], col('area:plaza'));
-      for (const k of ['a', 'g', 'w', 'c', 'b']) {
-        const c = col('path:' + k);
-        if (c) for (const r of uva) if (r.m === k) P.line(r.p, Math.max(r.w * 2 * P.scale, 3), c);
-      }
+    if (G?.campus?.length) {
+      P.clipOut(G.campus.flat());
+      for (const r of data.paths) P.line(r.p, Math.max(r.w * P.scale, 1.5), col('concrete'));
+      for (const r of data.roads) P.line(r.p, r.w * P.scale, col('osmRoad'));
       P.restore();
+    }
+    if (G) {
+      P.fillEach(G.walk, col('concrete'));
       // painted lines: parking stalls, road markings, centre lines, stop bars
       ctx.lineCap = 'butt';
       const pw = (m) => Math.max(m * P.scale, 0.8);

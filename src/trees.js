@@ -13,9 +13,15 @@ import { shared } from './materials.js';
 const TCHUNK = 128;
 const LOD_DIST = 170;
 const CROWN_R = 3.6; // crown radius of the unscaled model (m)
-const GREENS = ['#4f8a2e', '#5c9634', '#478027', '#69a13a', '#579030', '#3f7426', '#6fa63c', '#5d8f2f']; // painterly, sunlit
 
-const EVERGREEN = new THREE.Color(0.62, 0.72, 0.68); // darker, bluer foliage
+const PALETTES = [
+  { w: 0.40, cols: ['#4f8f2c', '#5e9c32', '#468526', '#6eaa3a', '#58952e', '#79b23e'] },
+  { w: 0.09, cols: ['#8cc23f', '#9acb46', '#a6d24a', '#7fbc38'] },
+  { w: 0.08, cols: ['#f5a9c4', '#f29bb8', '#f7b8cf', '#ee8fb2'] },
+  { w: 0.05, cols: ['#8fa89a', '#9cb3a4', '#86a093', '#a8bdb0'] },
+  { w: 0.08, cols: ['#2f6a4a', '#36704a', '#2a6050', '#3d7a52'] },
+];
+const EVERGREEN = [PALETTES[4], PALETTES[4], PALETTES[3]];
 
 function rng(seed) {
   return () => {
@@ -71,7 +77,7 @@ function leafTexture() {
 
 // Flat quads scattered over a sphere, facing roughly outward; normals point away
 // from the crown centre so the whole crown shades as one soft volume.
-function leafCards(r, cx, cy, cz, rad, count, half, centre) {
+function leafCards(r, cx, cy, cz, rad, count, half, centre, leafOf) {
   const P = [], N = [], C = [], U = [];
   const d = new THREE.Vector3(), t = new THREE.Vector3(), b = new THREE.Vector3(), q = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0), c = new THREE.Vector3(), nn = new THREE.Vector3();
@@ -104,60 +110,33 @@ function leafCards(r, cx, cy, cz, rad, count, half, centre) {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
-  g.setAttribute('leaf', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3).fill(1), 1));
+  const L = new Float32Array(P.length / 3);
+  for (let i = 0; i < L.length; i++) L[i] = leafOf(P[i * 3 + 1]);
+  g.setAttribute('leaf', new THREE.Float32BufferAttribute(L, 1));
   return g;
 }
 
-function makeTree(detail, blobs, branches, seed, cardsPer, cardHalf) {
-  const r = rng(seed);
-  const bark = new THREE.Color('#5b4636');
-  const parts = [];
-  const trunkH = 4.2;
-  const trunk = new THREE.CylinderGeometry(0.2, 0.36, trunkH + 1.5, detail ? 8 : 5, 1, true);
-  trunk.translate(0, (trunkH + 1.5) / 2 - 0.3, 0);
-  parts.push(tagged(trunk, 0, bark));
-  for (let i = 0; i < branches; i++) {
-    const a = (i / branches) * Math.PI * 2 + r();
-    const len = 2.6 + r();
-    const br = new THREE.CylinderGeometry(0.07, 0.15, len, 5, 1, true);
-    br.translate(0, len / 2, 0);
-    br.rotateZ(0.75 + r() * 0.3);
-    br.rotateY(a);
-    br.translate(0, trunkH - 0.5 + r() * 0.8, 0);
-    parts.push(tagged(br, 0, bark));
+const S = { trunkH: 4.2, ring: [1.6, 2.9], ys: [-0.9, 1.7], size: [1.5, 2.4], branches: 4, lift: 2.6 };
+
+function crownBlob(detail, s, i, cardsPer) {
+  const g = new THREE.IcosahedronGeometry(s * (cardsPer ? 0.8 : 1), detail);
+  const pos = g.attributes.position, nrm = g.attributes.normal;
+  for (let k = 0; k < pos.count; k++) {
+    const v = new THREE.Vector3().fromBufferAttribute(pos, k);
+    const d = v.clone().normalize();
+    const n = Math.sin(v.x * 2.1 + i) * Math.sin(v.y * 2.3) * Math.sin(v.z * 1.9 + i * 0.7)
+      + 0.5 * Math.sin(v.x * 5.3 + i * 2.0) * Math.sin(v.y * 4.7 + 1.0) * Math.sin(v.z * 5.1);
+    v.multiplyScalar(1 + n * 0.13);
+    pos.setXYZ(k, v.x, v.y, v.z);
+    nrm.setXYZ(k, d.x, d.y, d.z);
   }
-  // crown blobs
-  const centre = new THREE.Vector3(0, trunkH + 2.6, 0);
-  const crown = [], cards = [];
-  for (let i = 0; i < blobs; i++) {
-    const t = i / blobs;
-    const ang = t * Math.PI * 2 * 2.4 + r() * 0.5;
-    const rad = i === 0 ? 0 : 1.6 + r() * 1.3;
-    const y = (i === 0 ? 0.6 : (r() - 0.35) * 2.6);
-    const s = i === 0 ? 2.6 : 1.5 + r() * 0.9;
-    const bx = Math.cos(ang) * rad + centre.x, by = y + centre.y, bz = Math.sin(ang) * rad + centre.z;
-    if (cardsPer) cards.push(leafCards(r, bx, by, bz, s, Math.round(cardsPer * (s / 2) ** 2), cardHalf, centre));
-    const g = new THREE.IcosahedronGeometry(s * (cardsPer ? 0.8 : 1), detail);
-    // lumpy surface; smooth radial normals (icosahedron faces are flat-shaded otherwise)
-    const pos = g.attributes.position, nrm = g.attributes.normal;
-    for (let k = 0; k < pos.count; k++) {
-      const v = new THREE.Vector3().fromBufferAttribute(pos, k);
-      const d = v.clone().normalize();
-      const n = Math.sin(v.x * 2.1 + i) * Math.sin(v.y * 2.3) * Math.sin(v.z * 1.9 + i * 0.7)
-        + 0.5 * Math.sin(v.x * 5.3 + i * 2.0) * Math.sin(v.y * 4.7 + 1.0) * Math.sin(v.z * 5.1);
-      v.multiplyScalar(1 + n * 0.13);
-      pos.setXYZ(k, v.x, v.y, v.z);
-      nrm.setXYZ(k, d.x, d.y, d.z);
-    }
-    g.translate(Math.cos(ang) * rad, y, Math.sin(ang) * rad);
-    g.translate(centre.x, centre.y, centre.z);
-    crown.push(g);
-  }
-  let cg = mergeGeometries(crown.map((g) => (g.index ? g.toNonIndexed() : g)));
+  return g;
+}
+
+function finishCrown(cg, centre, cardsPer, leafOf) {
   cg.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(cg.attributes.position.count * 2).fill(OPAQUE_UV), 2));
-  // spherical normals + baked AO in vertex colour
   const pos = cg.attributes.position, nor = cg.attributes.normal;
-  const col = new Float32Array(pos.count * 3);
+  const col = new Float32Array(pos.count * 3), L = new Float32Array(pos.count);
   const v = new THREE.Vector3(), n = new THREE.Vector3(), s = new THREE.Vector3();
   for (let k = 0; k < pos.count; k++) {
     v.fromBufferAttribute(pos, k);
@@ -169,9 +148,49 @@ function makeTree(detail, blobs, branches, seed, cardsPer, cardHalf) {
     nor.setXYZ(k, n.x, n.y, n.z);
     const ao = THREE.MathUtils.clamp(0.22 + 0.4 * (s.y * 0.5 + 0.5) + 0.25 * Math.min(dist / CROWN_R, 1), 0.2, 0.9) * (cardsPer ? 0.85 : 1);
     col.set([ao, ao, ao], k * 3);
+    L[k] = leafOf(v.y);
   }
   cg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  cg.setAttribute('leaf', new THREE.Float32BufferAttribute(new Float32Array(pos.count).fill(1), 1));
+  cg.setAttribute('leaf', new THREE.Float32BufferAttribute(L, 1));
+  return cg;
+}
+
+function makeTree(detail, blobs, seed, cardsPer, cardHalf) {
+  const r = rng(seed);
+  const bark = new THREE.Color('#5b4636');
+  const parts = [];
+  const lo = (a) => a[0] + r() * (a[1] - a[0]);
+  const trunkH = S.trunkH;
+  const centre = new THREE.Vector3(0, trunkH + S.lift, 0);
+  const y0 = centre.y + S.ys[0] - S.size[1], y1 = centre.y + S.ys[1] + S.size[1];
+  const leafOf = (y) => 1 + THREE.MathUtils.clamp((y - y0) / (y1 - y0), 0, 1);
+  const trunk = new THREE.CylinderGeometry(0.2, 0.36, trunkH + 1.5, detail ? 8 : 5, 1, true);
+  trunk.translate(0, (trunkH + 1.5) / 2 - 0.3, 0);
+  parts.push(tagged(trunk, 0, bark));
+  for (let i = 0; i < (blobs > 5 ? S.branches : 0); i++) {
+    const a = (i / S.branches) * Math.PI * 2 + r();
+    const len = 2.6 + r();
+    const br = new THREE.CylinderGeometry(0.07, 0.15, len, 5, 1, true);
+    br.translate(0, len / 2, 0);
+    br.rotateZ(0.75 + r() * 0.3);
+    br.rotateY(a);
+    br.translate(0, trunkH - 0.5 + r() * 0.8, 0);
+    parts.push(tagged(br, 0, bark));
+  }
+  const crown = [], cards = [];
+  for (let i = 0; i < blobs; i++) {
+    const t = i / blobs;
+    const ang = t * Math.PI * 2 * 2.4 + r() * 0.5;
+    const rad = i === 0 ? 0 : lo(S.ring);
+    const y = i === 0 ? 0.6 : (r() - 0.35) * 2.6;
+    const s = i === 0 ? 2.6 : lo(S.size);
+    const bx = Math.cos(ang) * rad + centre.x, by = y + centre.y, bz = Math.sin(ang) * rad + centre.z;
+    if (cardsPer) cards.push(leafCards(r, bx, by, bz, s, Math.round(cardsPer * (s / 2) ** 2), cardHalf, centre, leafOf));
+    const g = crownBlob(detail, s, i, cardsPer);
+    g.translate(bx, by, bz);
+    crown.push(g);
+  }
+  const cg = finishCrown(mergeGeometries(crown.map((g) => (g.index ? g.toNonIndexed() : g))), centre, cardsPer, leafOf);
   parts.push(cg, ...cards);
   return mergeGeometries(parts);
 }
@@ -189,7 +208,7 @@ function treeMaterial() {
       .replace('#include <color_vertex>', `
         vColor = vec4(color, 1.0);
         #ifdef USE_INSTANCING_COLOR
-          vColor.rgb *= mix(vec3(1.0), instanceColor, leaf); // bark keeps its own colour
+          vColor.rgb *= mix(vec3(1.0), instanceColor, step(0.5, leaf));
         #endif
         vLeaf = leaf; vLPos = position;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -200,7 +219,7 @@ function treeMaterial() {
           float sway = (sin(t) * 0.6 + sin(t * 2.3 + 1.7) * 0.3) * hgt * hgt;
           transformed.x += sway * 0.22;
           transformed.z += cos(t * 0.8) * 0.15 * hgt * hgt;
-          transformed += normal * sin(uTime * 3.1 + position.y * 2.0 + position.x * 3.0 + ip.x) * 0.05 * leaf;
+          transformed += normal * sin(uTime * 3.1 + position.y * 2.0 + position.x * 3.0 + ip.x) * 0.05 * step(0.5, leaf);
         }`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
@@ -219,21 +238,24 @@ function treeMaterial() {
         reflectedLight.directSpecular = vec3(0.0);
         reflectedLight.indirectSpecular = vec3(0.0);
         // soft back-light through the leaves (sun behind the crown), BotW-style
-        if (vLeaf > 0.5) reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * vec3(1.0, 0.9, 0.35) * 0.4 * pow(saturate(dot(directionalLights[0].direction, normalize(-vViewPosition))), 4.0);`)
+        if (vLeaf > 0.5) reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * vec3(1.0, 0.9, 0.35) * 0.4 * pow(saturate(dot(directionalLights[0].direction, normalize(-vViewPosition))), 4.0);
+        if (vLeaf > 0.5) reflectedLight.indirectDiffuse += diffuseColor.rgb * 0.35 * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
         gl_FragColor.rgb = (any(isnan(gl_FragColor.rgb)) ? vec3(0.0) : min(gl_FragColor.rgb, vec3(0.92)));`)
       .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
         diffuseColor.rgb *= 0.55 + 0.5 * texture2D(alphaMap, vAlphaMapUv).g;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         if (vLeaf > 0.5) {
-          // leaf clusters: two scales of cell noise, darker gaps between clumps
+          float h = clamp(vLeaf - 1.0, 0.0, 1.0);
           float sp = vn3(vLPos * 7.0) * 0.45 + vn3(vLPos * 2.2) * 0.35 + th(floor(vLPos * 24.0)) * 0.2;
+          vec3 base = diffuseColor.rgb;
+          diffuseColor.rgb = mix(base * vec3(0.78, 0.86, 1.0), base * vec3(1.16, 1.1, 0.9), smoothstep(0.15, 0.95, h));
           diffuseColor.rgb *= 0.74 + 0.46 * sp;
         } else {
           diffuseColor.rgb *= 0.85 + 0.3 * th(floor(vLPos * vec3(20.0, 3.0, 20.0)));
         }`);
   };
-  mat.customProgramCacheKey = () => 'uvasim-tree-v6';
+  mat.customProgramCacheKey = () => 'uvasim-tree-v8';
   return mat;
 }
 
@@ -242,13 +264,15 @@ function treeMaterial() {
  * @returns {update(camera), calls}
  */
 export function buildTrees(scene, pts, terrain) {
-  const hi = makeTree(1, 10, 4, 7, 46, 0.85);
-  const lo = makeTree(1, 5, 0, 7, 16, 1.3);
+  const hi = makeTree(1, 10, 7, 46, 0.85);
+  const lo = makeTree(1, 5, 7, 16, 1.3);
   const mat = treeMaterial();
   const depthMat = new THREE.MeshDepthMaterial({
     depthPacking: THREE.RGBADepthPacking, alphaMap: leafTexture(), alphaTest: 0.5, side: THREE.DoubleSide,
   });
   const r = rng(1819);
+  const total = PALETTES.reduce((n, p) => n + p.w, 0);
+  const pick = () => { let u = r() * total; for (const p of PALETTES) if ((u -= p.w) < 0) return p; return PALETTES[0]; };
 
   const byChunk = new Map();
   for (let i = 0; i < pts.length; i += 4) {
@@ -265,18 +289,15 @@ export function buildTrees(scene, pts, terrain) {
     const H = new THREE.InstancedMesh(hi, mat, n);
     const Lo = new THREE.InstancedMesh(lo, mat, n);
     for (let i = 0; i < n; i++) {
-      const ever = a[i * 4 + 3] === 1;
       const sc = THREE.MathUtils.clamp(a[i * 4 + 2] / CROWN_R, 0.45, 2.3) * (0.9 + r() * 0.2);
       p.set(a[i * 4], terrain.heightAt(a[i * 4], a[i * 4 + 1]) - 0.1, a[i * 4 + 1]);
       q.setFromAxisAngle(up, r() * Math.PI * 2);
-      // evergreens: narrower and taller (hollies, magnolias, conifers)
-      if (ever) s.set(sc * 0.7, sc * (1.25 + r() * 0.3), sc * 0.7);
-      else s.set(sc, sc * (0.85 + r() * 0.35), sc);
+      s.set(sc, sc * (0.85 + r() * 0.35), sc);
       m.compose(p, q, s);
       H.setMatrixAt(i, m);
       Lo.setMatrixAt(i, m);
-      c.set(GREENS[Math.floor(r() * GREENS.length)]).multiplyScalar(0.92 + r() * 0.16);
-      if (ever) c.multiply(EVERGREEN);
+      const pal = a[i * 4 + 3] === 1 ? EVERGREEN[Math.floor(r() * EVERGREEN.length)] : pick();
+      c.set(pal.cols[Math.floor(r() * pal.cols.length)]).multiplyScalar(0.94 + r() * 0.12);
       H.setColorAt(i, c);
       Lo.setColorAt(i, c);
     }

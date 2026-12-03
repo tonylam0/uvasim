@@ -230,8 +230,8 @@ function openMap() {
   showPause(false);
   paused = true; // no movement input while the map is up
   keys.clear(); input.x = input.z = 0;
+  if (locked) document.exitPointerLock();
   fullMap.open(player.pos.x, player.pos.z, player.facing);
-  if (locked) document.exitPointerLock(); // pointerlockchange skips the pause menu while the map is open
 }
 function closeMap() {
   fullMap.close();
@@ -268,6 +268,7 @@ addEventListener('mousemove', (e) => {
   camPitch = THREE.MathUtils.clamp(camPitch + e.movementY * k * (settings.invert ? -1 : 1), -0.9, 1.25);
 });
 addEventListener('wheel', (e) => {
+  if (fullMap.isOpen) return;
   camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.006, 3, 18);
 }, { passive: true });
 
@@ -356,7 +357,7 @@ function updateHud(dt, frameMs) {
     placeEl.textContent = place;
     lastPlace = place;
   }
-  fpsEl.textContent = `${Math.round(1000 / frameMs)} fps · ${renderer.info.render.calls} calls · ${(renderer.info.render.triangles / 1000) | 0}k tris · dpr ${dpr.toFixed(2)}`;
+  fpsEl.textContent = `${Math.round(1000 / frameMs)} fps · ${renderer.info.render.calls} calls · ${(renderer.info.render.triangles / 1000) | 0}k tris · dpr ${dpr.toFixed(2)} · at ${player.pos.x.toFixed(0)},${player.pos.z.toFixed(0)},${Math.round(player.facing * 180 / Math.PI)}`;
 }
 
 // ---------------- adaptive quality ----------------

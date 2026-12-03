@@ -232,21 +232,14 @@ const PAVING = /* glsl */ `
     float aa = fwidth(q) * len / u;
     return mix(brickFace(vec2(floor(q), 77.0), edge, aa, 0.05), brickFar(), smoothstep(0.2, 0.55, aa));
   }
-  // concrete walk: 5 ft slabs with tooled control joints across the walk, broom finish
   vec3 concrete(vec2 ab, vec2 w, float dEdge) {
     vec3 c = vec3(0.50, 0.48, 0.44);
-    float slab = floor(ab.x / 1.524);
-    c *= 0.94 + 0.09 * h21(vec2(slab, 3.1));
     c *= 0.9 + 0.12 * vnoise(w * 0.35) * vnoise(w * 1.3 + 7.0);              // weathering
     float broom = vnoise(vec2(ab.x * 2.0, ab.y * 90.0));
     float aa = fwidth(ab.x) + fwidth(ab.y);
     float near = 1.0 - smoothstep(0.01, 0.06, aa);
     c *= 1.0 + (broom - 0.5) * 0.07 * near;
     c *= 1.0 + (h21(floor(w * 140.0)) - 0.5) * 0.08 * near;                  // sand grains
-    float jd = abs(fract(ab.x / 1.524 + 0.5) - 0.5) * 1.524;
-    float joint = 1.0 - smoothstep(0.006, 0.006 + aa, jd);
-    float edgeLine = 1.0 - smoothstep(0.006, 0.006 + aa, abs(dEdge - 0.06));  // tooled edge
-    c = mix(c, c * 0.62, max(joint, edgeLine) * (1.0 - smoothstep(0.05, 0.2, aa)));
     return c;
   }
   vec3 asphalt(vec2 w, float chip) {
