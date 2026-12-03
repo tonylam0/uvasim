@@ -74,7 +74,7 @@ const ROOF_COL = { slate: STYLE.slate, metal: STYLE.metalRoof, green: STYLE.gree
 
 const signed = (p) => ringArea(p);
 /** Clip ring p to the half-plane dot((x,z), n) <= d (Sutherland-Hodgman). */
-function clipHalf(p, nx, nz, d) {
+export function clipHalf(p, nx, nz, d) {
   const out = [], n = p.length / 2;
   const f = (i) => p[i * 2] * nx + p[i * 2 + 1] * nz - d;
   for (let i = 0; i < n; i++) {
@@ -144,6 +144,7 @@ export function buildFromInventory(area, terrain, bucket, colliders) {
     for (const p of rings) for (let i = 0; i < p.length; i += 2) gMax = Math.max(gMax, terrain.heightAt(p[i], p[i + 1]));
     debug.push({ id: rec.id, name: rec.name, rings, flags: rec.flags, conf: rec.height.confidence, archetype: rec.archetype });
     if (rec.archetype === 'landmark-rotunda') { skipped.push([rec.id, 'hand-built landmark (landmarks.js)']); continue; }
+    if (rec.name === 'Old Cabell Hall') { skipped.push([rec.id, 'hand-built landmark (oldcabell.js)']); continue; }
     if (rec.height.eave == null) { skipped.push([rec.id, 'UNVERIFIED height: footprint shown in GIS debug only']); continue; }
 
     const arch = ARCHETYPES[rec.archetype] || ARCHETYPES['modern-academic'];

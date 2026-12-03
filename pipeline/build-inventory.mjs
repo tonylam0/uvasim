@@ -341,6 +341,41 @@ for (const key of Object.keys(SOURCES)) {
   reg[key] = { n: good.length, dx: r2(median(good.map((c) => c.dx))), dz: r2(median(good.map((c) => c.dz))), iou: r2(median(good.map((c) => c.iou))) };
 }
 
+const structures = (() => {
+  const file = 'buildings/uva_ges_basemap/Structures.geojson';
+  if (!existsSync(new URL(file, dir))) return [];
+  const all = read(file).features.flatMap((f) => polysOf(f.geometry)).map((rings) => shiftRings(rings, REG.sx, REG.sz));
+  const kept = [];
+  for (const rings of all.sort((a, b) => polyArea(b) - polyArea(a))) {
+    const [x, z] = centroid(rings);
+    if (!inArea(x, z) || polyArea(rings) < 4) continue;
+    if (kept.some((k) => fracInside(rings, k.rings) > 0.8 || Math.hypot(centroid(k.rings)[0] - x, centroid(k.rings)[1] - z) < 3)) continue;
+    kept.push({ rings });
+  }
+  return kept.map((s, i) => {
+    const p = s.rings[0];
+    let gMax = -Infinity;
+    for (let k = 0; k < p.length; k += 2) gMax = Math.max(gMax, lidar ? lidar.ground(p[k], p[k + 1]) : -Infinity);
+    const tops = [];
+    if (lidar) {
+      const bb = bboxOf(s.rings);
+      for (let x = Math.floor(bb.x0) + 0.5; x < bb.x1; x += 1) for (let z = Math.floor(bb.z0) + 0.5; z < bb.z1; z += 1) {
+        if (!inPoly(x, z, s.rings)) continue;
+        const v = lidar.at(x, z);
+        if (v && v > gMax + 1.5) tops.push(v - gMax);
+      }
+    }
+    const bins = {};
+    for (const t of tops) bins[Math.round(t * 2) / 2] = (bins[Math.round(t * 2) / 2] || 0) + 1;
+    const mode = Object.entries(bins).sort((a, b) => b[1] - a[1])[0];
+    const top = tops.length >= 4 ? r2(median(tops.filter((t) => Math.abs(t - +mode[0]) <= 0.5))) : null;
+    const near = buildings.filter((b) => b.footprint.rings[0].some((v, k) => k % 2 === 0 && Math.hypot(v - centroid(s.rings)[0], b.footprint.rings[0][k + 1] - centroid(s.rings)[1]) < 25)).map((b) => b.id);
+    return { id: `ges-structure-${i + 1}`, rings: s.rings, area: r2(polyArea(s.rings)), centroid: centroid(s.rings).map(r2),
+      top, topSource: top != null ? 'lidar-2015-dsm, densest 0.5 m height bin above ground (canopy and ground returns through open structures excluded)' : 'none', near,
+      src: 'UVA GES basemap Structures layer (VTP_UVABasemap), UVA FM registration shift applied' };
+  });
+})();
+
 // ---------- write ----------
 const out = {
   area, title: cfg.title, generated: new Date().toISOString(),
@@ -351,6 +386,7 @@ const out = {
   orphans,
   // outer rings of the cross-check sources (after their registration shift), for the GIS debug view
   surfaces,
+  structures,
   crossCheck: Object.fromEntries(Object.entries({ vgin, osm: osmBuildings }).map(([k, S]) => [k, S.filter((x) => { const [a, b] = centroid(x.rings); return inArea(a, b); }).map((x) => x.rings[0])])),
 };
 mkdirSync(new URL('../public/data/areas/', import.meta.url), { recursive: true });

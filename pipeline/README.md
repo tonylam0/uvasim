@@ -33,6 +33,7 @@ own output: any vertex below the eave outside the source footprint is reported.
 | 2015 lidar DSM (`data/lidar-dsm.bin.gz`) | heights, and the datum registration |
 | VGIN Virginia Building Footprints | independent footprint check, BLDGHEIGHT / NUMSTORIES |
 | OpenStreetMap | independent check, names, roof tags |
+| UVA GES basemap Structures | open structures (pergolas) as `structures` in the area file, top from the densest lidar height bin |
 | Library of Congress HABS VA-193 / HALS VA-63 | facades, storey heights, details (never placement) |
 | Office of the Architect plans & documents | **not fetched**: the site blocks automated access (Cloudflare). Download in a browser into `uva-source-data/<area>/documents/site_plans/`. |
 

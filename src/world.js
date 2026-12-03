@@ -12,6 +12,7 @@ import { buildRotunda, fountainBasin, groundWalls, templeFront, pathStairs, jeff
 import { buildingMaterial, shared } from './materials.js';
 import { buildTrees } from './trees.js';
 import { buildFromInventory } from './procedural/factory.js';
+import { buildOldCabell, OLD_CABELL } from './oldcabell.js';
 import { STYLE } from './style/palette.js';
 
 export { pointInRing };
@@ -84,6 +85,8 @@ export function buildWorld(data, scene, terrain, area = null, groundMap = null) 
   let factory = null;
   if (area) {
     factory = buildFromInventory(area, terrain, bucket, colliders);
+    const oldCabell = area.buildings.find((b) => b.name === OLD_CABELL.name);
+    if (oldCabell) buildOldCabell(oldCabell, area, terrain, bucket, colliders);
     const bad = factory.checks.filter((c) => c.outside > 0.2); // 0.2 m: tolerance for column capitals and mouldings
     console.info(`[uvasim] ${area.area}: ${factory.built} buildings from the inventory, ${factory.skipped.length} skipped, ${bad.length} with geometry outside the footprint`);
     if (bad.length) console.info('[uvasim] footprint spill: ' + bad.map((c) => `${c.name} ${c.outside} m (${c.verts} verts, worst at +${c.at?.[0]} m above base, ${c.at?.[1]} m below eave)`).join('; '));

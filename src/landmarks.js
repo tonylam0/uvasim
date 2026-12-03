@@ -30,7 +30,7 @@ const clockFace = new THREE.Color('#f4f1ea');
 const clockDark = new THREE.Color('#25282c');
 
 /** Triangle with an explicit shared normal. */
-function ntri(m, a, b, c, n, col, kind, e = 0, t = 0) {
+export function ntri(m, a, b, c, n, col, kind, e = 0, t = 0) {
   const V = (q) => [q[0], q[1], q[2], n[0], n[1], n[2], q[3] ?? 0, q[4] ?? 0];
   m.tri(V(a), V(b), V(c), col, e, t, kind);
 }
@@ -61,7 +61,7 @@ function annulus(m, cx, cz, r0, r1, y, col, kind, dir, seg = 48) {
     m.flatTri(A, C, D, col, kind, dir);
   }
 }
-const circleRing = (cx, cz, r, n = 24) => {
+export const circleRing = (cx, cz, r, n = 24) => {
   const p = [];
   for (let i = 0; i < n; i++) p.push(cx + Math.cos((i / n) * Math.PI * 2) * r, cz + Math.sin((i / n) * Math.PI * 2) * r);
   return p;
@@ -71,7 +71,7 @@ const bbOf = (p) => {
   for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]); }
   return { minX: x0, maxX: x1, minZ: z0, maxZ: z1 };
 };
-const addCollider = (colliders, p, h) => colliders.push({ p, h, ...bbOf(p) });
+export const addCollider = (colliders, p, h) => colliders.push({ p, h, ...bbOf(p) });
 
 /** Corinthian column: Attic base, slightly tapered shaft, bell capital, abacus. */
 function corinthian(m, x, z, y0, y1, r, col, ux = 1, uz = 0) {
@@ -180,7 +180,7 @@ export function fountainBasin(m, terrain, colliders, ring) {
 }
 
 /** Downward-facing white face under a box (box() only has walls + a top). */
-function underside(m, cx, y, cz, ux, uz, len, dep, col = white) {
+export function underside(m, cx, y, cz, ux, uz, len, dep, col = white) {
   const vx = -uz, vz = ux, a = len / 2, b = dep / 2;
   const P = (su, sv) => [cx + ux * su * a + vx * sv * b, cz + uz * su * a + vz * sv * b];
   cap(m, [...P(-1, -1), ...P(1, -1), ...P(1, 1), ...P(-1, 1)], y, col, KIND.TRIM, -1);
@@ -219,7 +219,7 @@ function pediment(m, P, Y, half, dFront, dBack, rise, dirSign, opts = {}) {
 const AXl = (P) => [P.fx, P.fz];
 
 /** Rectangular beam between centreline points a and b; f = horizontal width axis. */
-function beam(m, a, b, f, w, h, col) {
+export function beam(m, a, b, f, w, h, col) {
   let tx = b[0] - a[0], ty = b[1] - a[1], tz = b[2] - a[2];
   const tl = Math.hypot(tx, ty, tz) || 1;
   tx /= tl; ty /= tl; tz /= tl;
@@ -241,16 +241,16 @@ function beam(m, a, b, f, w, h, col) {
 }
 
 /** Local frame: P(s, d) = origin + side*s + fwd*d. */
-function frame(ox, oz, fx, fz) {
+export function frame(ox, oz, fx, fz) {
   const sx = fz, sz = -fx; // side vector
   const P = (s, d) => [ox + sx * s + fx * d, oz + sz * s + fz * d];
   P.ux = sx; P.uz = sz; P.fx = fx; P.fz = fz;
   return P;
 }
-const rectRing = (P, s0, s1, d0, d1) => [...P(s0, d0), ...P(s1, d0), ...P(s1, d1), ...P(s0, d1)];
+export const rectRing = (P, s0, s1, d0, d1) => [...P(s0, d0), ...P(s1, d0), ...P(s1, d1), ...P(s0, d1)];
 
 /** Flight of steps from floor height yTop down to the ground, starting at dStart going outward (+d). */
-function stairs(m, colliders, terrain, P, half, dStart, yTop, opts = {}) {
+export function stairs(m, colliders, terrain, P, half, dStart, yTop, opts = {}) {
   const tread = opts.tread ?? 0.31, maxRise = opts.maxRise ?? 0.18;
   // the foot of the stairs: iterate once so the run matches the drop (or a given landing level)
   let gF = opts.yFoot ?? terrain.heightAt(...P(0, dStart + 4));
