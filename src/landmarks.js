@@ -14,6 +14,8 @@ import { KIND, WHITE, BRICKS, walls, cap, strip, box, offsetRing, edgeNormal, ri
 // Rotunda centre and the Lawn axis (unit vector from the Rotunda toward Old Cabell Hall).
 // drum centre: 2015 lidar dome (0.25, -4.3) and UVA basemap drum roof (0.61, -4.35) agree
 export const ROTUNDA = { x: 0.45, z: -4.3 };
+/** Rings of the Lawn colonnade / Range arcade bands built so far (stairs inside are skipped). */
+export const COVERED = [];
 const AX = (() => { const x = -0.3793, z = 0.9253, l = Math.hypot(x, z); return [x / l, z / l]; })();
 const SD = [AX[1], -AX[0]]; // across the Lawn (roughly east)
 export const LAWN_AXIS = AX, LAWN_SIDE = SD;
@@ -72,10 +74,10 @@ const bbOf = (p) => {
 const addCollider = (colliders, p, h) => colliders.push({ p, h, ...bbOf(p) });
 
 /** Corinthian column: Attic base, slightly tapered shaft, bell capital, abacus. */
-function corinthian(m, x, z, y0, y1, r, col) {
+function corinthian(m, x, z, y0, y1, r, col, ux = 1, uz = 0) {
   const SEG = 14;
   const ring = (rad) => circleRing(x, z, rad, SEG);
-  box(m, x, y0, z, 1, 0, r * 2.8, 0.22, r * 2.8, col, KIND.TRIM); // plinth
+  box(m, x, y0, z, ux, uz, r * 2.8, 0.22, r * 2.8, col, KIND.TRIM); // plinth
   walls(m, ring(r * 1.22), y0 + 0.22, y0 + 0.42, col, KIND.TRIM, y0, 0, 60); // torus (approx.)
   const capH = r * 2.4, shaftTop = y1 - capH - 0.12;
   // tapered shaft: two stages
@@ -91,7 +93,7 @@ function corinthian(m, x, z, y0, y1, r, col) {
     walls(m, ring(ra), shaftTop + capH * t0, shaftTop + capH * t1, col, KIND.TRIM, y0, 0, 60);
     strip(m, ring(ra), ring(rb), shaftTop + capH * t1, col, KIND.TRIM, -1);
   }
-  box(m, x, y1 - 0.12, z, 1, 0, r * 3.0, 0.12, r * 3.0, col, KIND.TRIM); // abacus
+  box(m, x, y1 - 0.12, z, ux, uz, r * 3.0, 0.12, r * 3.0, col, KIND.TRIM); // abacus
 }
 
 /** Classical balustrade along a polyline segment (plinth, balusters, rail, pedestals). */
@@ -702,7 +704,7 @@ export function buildRotunda(bucket, terrain, colliders, terrace, opts = {}) {
       for (const sv of [sCol + 0.3, sEdge - 0.3]) {
         for (let k = 1; k < 8; k++) {
           const [x, z] = toXZ(S(sv), dCN + ((dCS - dCN) * k) / 8), g = terrain.heightAt(x, z);
-          column(mT, x, z, g - 0.05, yCol, 0.2, white);
+          column(mT, x, z, g - 0.05, yCol, 0.2, white, AX[0], AX[1]);
           addCollider(colliders, sdRect(toXZ, S(sv - 0.22), S(sv + 0.22), dCN + ((dCS - dCN) * k) / 8 - 0.22, dCN + ((dCS - dCN) * k) / 8 + 0.22), yCol);
         }
         const [bx, bz] = toXZ(S(sv), (dCN + dCS) / 2);
@@ -1044,12 +1046,21 @@ export function templeFront(bucket, terrain, colliders, poly, E, face, opts = {}
     const fwd = ((ax + bx) / 2) * face[0] + ((az + bz) / 2) * face[1];
     const t0 = Math.min(ax * tx + az * tz, bx * tx + bz * tz), t1 = Math.max(ax * tx + az * tz, bx * tx + bz * tz);
     let g = groups.find((q) => Math.abs(q.fwd - fwd) < 0.8 && t0 < q.t1 + 3 && t1 > q.t0 - 3);
-    if (!g) groups.push((g = { fwd, t0, t1, len: 0 }));
+    if (!g) groups.push((g = { fwd, t0, t1, len: 0, maxL: 0 }));
     g.t0 = Math.min(g.t0, t0); g.t1 = Math.max(g.t1, t1); g.len += L;
+    if (L > g.maxL) { g.maxL = L; g.nx = nx; g.nz = nz; g.et0 = t0; g.et1 = t1; }
   }
   const wide = groups.filter((g) => g.t1 - g.t0 >= 6);
-  const best = (wide.length ? wide : groups).sort((a, b) => b.fwd - a.fwd)[0];
+  let best = (wide.length ? wide : groups).sort((a, b) => b.fwd - a.fwd)[0];
+  // edgeOnly: the band spans the longest straight edge only, not a notch beside it
+  if (best && opts.edgeOnly) best = { ...best, t0: best.et0, t1: best.et1 };
   if (!best) { console.warn('[uvasim] no portico edge for', opts.name); return false; }
+  if (opts.minWidth && best.t1 - best.t0 < opts.minWidth) return false; // e.g. a dorm row's short connector
+  // alignToEdge: square the band to the facade's own longest edge, not to `face` (a 35 m
+  // dormitory row a degree off the Lawn axis would otherwise leave its outline)
+  if (opts.alignToEdge && Math.hypot(best.nx - face[0], best.nz - face[1]) > 1e-4) {
+    return templeFront(bucket, terrain, colliders, poly, E, [best.nx, best.nz], { ...opts, alignToEdge: false, edgeOnly: true });
+  }
   const L = best.t1 - best.t0, tm = (best.t0 + best.t1) / 2;
   const nx = face[0], nz = face[1];
   // within: the footprint already contains the portico (GIS footprints trace the roof
@@ -1067,7 +1078,7 @@ export function templeFront(bucket, terrain, colliders, poly, E, face, opts = {}
   const type = opts.type ?? 'temple';
   // Column order: only a Corinthian capital is modelled; Doric and Ionic use the plain
   // Tuscan column, which is much closer to either than an acanthus bell.
-  const order = (x, z, y0, y1, r) => (opts.order === 'corinthian' || !opts.order ? corinthian(m, x, z, y0, y1, r, white) : column(m, x, z, y0, y1, r, white));
+  const order = (x, z, y0, y1, r) => (opts.order === 'corinthian' || !opts.order ? corinthian(m, x, z, y0, y1, r, white, P.ux, P.uz) : column(m, x, z, y0, y1, r, white, P.ux, P.uz));
 
   // ---- one-storey Lawn colonnade (or arcade) running across the front band ----
   // Pavilions VI, VIII and IX have no temple portico: the Tuscan colonnade passes in front,
@@ -1077,22 +1088,41 @@ export function templeFront(bucket, terrain, colliders, poly, E, face, opts = {}
     floor = g + 0.15;
     const slabTop = g + (opts.colonnadeH ?? 3.3);
     const front = D - 0.65; // the FM outline is the roof edge: slab and columns stay inside it
+    COVERED.push(rectRing(P, -half, half, 0, D)); // basemap stair flights in here are this walk's own steps
     if (type === 'colonnade') {
       const nc = Math.max(2, Math.round((half * 2) / 2.7) + 1);
+      const cs = Array.from({ length: nc }, (_, k) => -half + 0.3 + (k * (half * 2 - 0.6)) / (nc - 1));
+      // paved walk, bay by bay on the ground under each bay, so it steps down with the
+      // Lawn's terraces (HALS VA-63: the colonnade walks are granolithic concrete)
+      const dF = front + 0.4, bayY = [];
+      for (let k = 0; k < nc - 1; k++) {
+        const s0 = k === 0 ? -half : cs[k], s1 = k === nc - 2 ? half : cs[k + 1];
+        let gHi = -Infinity, gLo = Infinity;
+        for (const ss of [s0, s1]) for (const dd of [0.3, dF]) { const h = terrain.heightAt(...P(ss, dd)); gHi = Math.max(gHi, h); gLo = Math.min(gLo, h); }
+        const fy = gHi + 0.12;
+        bayY.push(fy);
+        const [bx, bz] = P((s0 + s1) / 2, dF / 2);
+        box(m, bx, gLo - 0.4, bz, P.ux, P.uz, s1 - s0, fy - gLo + 0.4, dF, walk, KIND.TRIM);
+        addCollider(colliders, rectRing(P, s0, s1, 0, dF), fy);
+      }
       for (let k = 0; k < nc; k++) {
-        const [x, z] = P(-half + 0.3 + (k * (half * 2 - 0.6)) / (nc - 1), front);
-        column(m, x, z, floor, slabTop - 0.5, 0.24, white);
+        const [x, z] = P(cs[k], front);
+        const base = Math.max(bayY[Math.max(0, k - 1)], bayY[Math.min(nc - 2, k)]);
+        column(m, x, z, base, slabTop - 0.5, 0.24, white, P.ux, P.uz);
         addCollider(colliders, circleRing(x, z, 0.3, 8), slabTop - 0.5);
       }
     } else {
-      const arches = opts.arches ?? 5, pw = 0.9;
+      // pier / bay / crown: measured Range arcade (opts from the factory); else Pavilion VII
+      const pw = opts.pier ?? 0.9;
+      const arches = opts.arches ?? (opts.bay ? Math.max(1, Math.round((half * 2 - pw) / opts.bay)) : 5);
       const span = (half * 2 - pw * (arches + 1)) / arches, r = span / 2;
-      const top = slabTop - 0.5, crown = top - 0.3, yc = crown - r; // round-headed openings
+      const crown = opts.crown != null ? floor + opts.crown : slabTop - 0.8;
+      const top = opts.eaveFront != null ? Math.max(crown + 0.3, g + opts.eaveFront) : crown + 0.3, yc = crown - r; // round-headed openings
       for (let k = 0; k <= arches; k++) {
         const sx = -half + pw / 2 + k * (span + pw);
         const [x, z] = P(sx, front);
         box(m, x, floor, z, P.ux, P.uz, pw, top - floor, 0.8, brick, KIND.BRICK);
-        addCollider(colliders, rectRing(P, sx - pw / 2, sx + pw / 2, front - 0.4, front + 0.4), slabTop);
+        addCollider(colliders, rectRing(P, sx - pw / 2, sx + pw / 2, front - 0.4, front + 0.4), Math.max(slabTop, top));
         if (k === arches) continue;
         const sc = sx + pw / 2 + r;
         const [ax, az] = P(sc, front);
@@ -1115,12 +1145,35 @@ export function templeFront(bucket, terrain, colliders, poly, E, face, opts = {}
         }
       }
     }
+    if (opts.shed) {
+      // Range arcade: no walkway; its roof slopes down from the rooms' wall head to the
+      // arcade's front eave (HABS VA-193-M p.6), with a plastered ceiling under it
+      const yF = opts.eaveFront != null ? Math.max(g + opts.eaveFront, floor + opts.crown + 0.3) : slabTop - 0.5;
+      const yB = Math.max(yF + 0.3, opts.shed.yBack);
+      const w = half, over = 0; // the FM outline is this roof's edge
+      const q = (s, d, y) => { const [x, z] = P(s, d); return [x, y, z]; };
+      const tilt = Math.atan2(yB - yF, D + over), n = [P.fx * Math.sin(tilt), Math.cos(tilt), P.fz * Math.sin(tilt)];
+      const a = q(-w, 0, yB), b = q(w, 0, yB), c = q(w, D + over, yF - over * Math.tan(tilt)), d = q(-w, D + over, yF - over * Math.tan(tilt));
+      ntri(m, a, d, c, n, opts.shed.col, KIND.ROOF); ntri(m, a, c, b, n, opts.shed.col, KIND.ROOF);
+      // side gables of the sloped band (closed against the neighbouring part)
+      for (const sg of [-1, 1]) {
+        const ns = [P.ux * sg, 0, P.uz * sg];
+        ntri(m, q(sg * w, 0, yF), q(sg * w, 0, yB), q(sg * w, D, yF), ns, brick, KIND.BRICK);
+      }
+      const [cx0, cz0] = P(0, D / 2);
+      underside(m, cx0, yF - 0.02, cz0, P.ux, P.uz, half * 2, D);
+      // white wood cornice along the arcade front
+      const [kx0, kz0] = P(0, D - 0.12);
+      box(m, kx0, yF - 0.3, kz0, P.ux, P.uz, half * 2, 0.3, 0.3, white, KIND.TRIM);
+      return { fwd: best.fwd, back: fwd0, depth: D, half, mid: tm, face: [nx, nz] };
+    }
     // roof slab of the colonnade, with the Chinese railing along its front edge
     const Ds = D - 0.3, [sx0, sz0] = P(0, Ds / 2);
     box(m, sx0, slabTop - 0.5, sz0, P.ux, P.uz, half * 2 - 0.4, 0.5, Ds, white, KIND.TRIM);
     underside(m, sx0, slabTop - 0.505, sz0, P.ux, P.uz, half * 2 - 0.4, Ds);
     chineseRail(m, P, -half + 0.3, half - 0.3, Ds - 0.15, slabTop);
     floor = slabTop; // anything above stands on the walkway
+    if (opts.walkwayOnly) return { fwd: best.fwd, back: fwd0, depth: D, half, mid: tm, face: [nx, nz] };
   }
   if (type === 'colonnade') {
     // Pavilion VIII: two Corinthian columns in antis in a recessed upper loggia
@@ -1142,7 +1195,7 @@ export function templeFront(bucket, terrain, colliders, poly, E, face, opts = {}
       }
       for (const sg of [-1, 1]) {
         const [x, z] = P(sg * (r * 0.55), 0.35);
-        column(m, x, z, g + 0.15, floor - 0.5, 0.22, white); // the two Ionic columns in antis
+        column(m, x, z, g + 0.15, floor - 0.5, 0.22, white, P.ux, P.uz); // the two Ionic columns in antis
       }
     }
     // Pavilion VI: a pediment flush with the wall (no columns)
@@ -1301,7 +1354,9 @@ export function groundWalls(bucket, terrain, colliders, list, skip) {
     const len = per / 2, thick = (2 * area) / per;
     if (thick > 2.5 || skip(cx, cz)) continue; // not a wall (or inside a building)
     const serp = len > 12 && n / len > 0.8;
-    const hgt = serp ? 2.0 : 0.6;
+    // HALS VA-63 (LoC va2269) p.443: garden walls today "approximately six feet"; the low
+    // stone walls along McCormick Road and the alley entrances "less than three feet"
+    const hgt = serp ? 1.83 : 0.6;
     const g = (x, z) => terrain.heightAt(x, z);
     const tops = [];
     for (let i = 0; i < n; i++) {

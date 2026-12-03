@@ -11,7 +11,7 @@
 // must lie inside the footprint (cornice/eave overhang tolerance above it), and the base
 // ring must equal the source ring. Failures go to the validation list, not silently fixed.
 import * as THREE from 'three';
-import { Mesher, KIND, walls as wallRing, cap as capRing, strip, ringArea, centroidOf, pointInRing, obb, pitchedRoof, offsetRing, WHITE } from '../buildings.js';
+import { Mesher, KIND, walls as wallRing, cap as capRing, strip, box, ringArea, centroidOf, pointInRing, obb, pitchedRoof, offsetRing, WHITE } from '../buildings.js';
 import { templeFront, LAWN_AXIS, LAWN_SIDE, ROTUNDA } from '../landmarks.js';
 import { STYLE } from '../style/palette.js';
 
@@ -46,6 +46,29 @@ const PAVILION_FRONT = {
   X: { order: 'doric', colH: 7.09 }, // LoC va1085 data pages: four columns 23'-3" high, two-storey projecting portico
 };
 const pavilionNo = (name) => /Pavilion\s+([IVX]+)\b/.exec(name)?.[1];
+
+// Dormitory rows and hotels. The FM outline of a row traces its roof, colonnade/arcade
+// included (rows are 8.2-8.8 m deep: a 13'-9" room [HABS VA-193-B] + walls + a ~9' walk).
+//   Lawn rooms   the one-storey Tuscan colonnade along the Lawn, a railed walkway on top
+//                (the same colonnade as in front of Pavilions VI, VIII, IX)
+//   Range rooms  brick arcade on the side away from the Lawn, under a roof sloping down from
+//                the rooms' wall head. HABS VA-193-M (Hotel E, LoC va1468) data p.6: arcade
+//                9'-3" deep along the range rooms, 13'-2" at the hotel; hemispherical arches
+//                8'-7" x 5'-6". HABS VA-193-N (Hotel A, va1520) sheet 4, at its scale bar:
+//                range bays 7'-6" on centre (2'-0" piers), arcade eave 12'-6" above grade;
+//                the hotel's own arcade bays 8'-7", arches 6'-9" wide, 10' to the crown.
+// HALS VA-63 (LoC va2269) quoting an 1820s account: "a portico, about 10 feet wide" before the
+// dormitories; the row outlines themselves leave 3.1 m at their shallowest corners.
+const LAWN_ROOMS = { type: 'colonnade', depth: 3.05, widthFrac: 1, minWidth: 6, alignToEdge: true };
+const RANGE_ARCADE = { type: 'arcade', depth: 2.82, pier: 0.61, bay: 2.29, crown: 2.62, eaveFront: 3.81, widthFrac: 1, minWidth: 6, alignToEdge: true };
+const HOTEL_ARCADE = { ...RANGE_ARCADE, pier: 0.56, bay: 2.62, crown: 3.05, eaveFront: 3.89 };
+// Only the hotels with a HABS record (B, D, F have none here: plain until documented)
+const HOTEL_FRONT = {
+  A: { chimneys: [[0, 0, 2.0, 1.0, 1.67]] }, // va1520 sheets 4, 6: one central stack, 6'-8" wide, 5'-6" above the ridge
+  C: {}, // va1301 sheets 3-4: arcade along the west front, pedimented gables
+  E: { depth: 4.01, chimneys: [[0, -0.25, 1.07, 1.07, 1.22], [0, 0.25, 1.07, 1.07, 1.22]] }, // va1468 data p.6: two stacks 3'-6" square, ~4' above the roof
+};
+const hotelOf = (name) => /^Hotel ([A-F])(\/|$)/.exec(name)?.[1];
 
 const ROOF_COL = { slate: STYLE.slate, metal: STYLE.metalRoof, green: STYLE.greenRoof, glass: STYLE.glass };
 
@@ -134,11 +157,19 @@ export function buildFromInventory(area, terrain, bucket, colliders) {
     let body = rings;
     const south = SOUTH_PORTICO[rec.name];
     const pav = arch.portico && /Pavilion\s+[IVX]+/.test(rec.name);
-    if ((pav || south) && rings.length === 1) {
-      const side = (cx - ROTUNDA.x) * LAWN_SIDE[0] + (cz - ROTUNDA.z) * LAWN_SIDE[1];
-      const face = south ? [-LAWN_AXIS[0], -LAWN_AXIS[1]] : [-Math.sign(side) * LAWN_SIDE[0], -Math.sign(side) * LAWN_SIDE[1]];
-      const res = templeFront(bucket, terrain, colliders, outer, E, face, { name: rec.name, within: true, ...(south || { ...arch.portico, ...(pav ? PAVILION_FRONT[pavilionNo(rec.name)] : null) }) });
+    const side = (cx - ROTUNDA.x) * LAWN_SIDE[0] + (cz - ROTUNDA.z) * LAWN_SIDE[1];
+    const toLawn = [-Math.sign(side) * LAWN_SIDE[0], -Math.sign(side) * LAWN_SIDE[1]];
+    const hotel = rec.archetype === 'jeffersonian-hotel' ? HOTEL_FRONT[hotelOf(rec.name)] : null;
+    let front = null, face = toLawn;
+    if (south) { front = south; face = [-LAWN_AXIS[0], -LAWN_AXIS[1]]; }
+    else if (pav) front = { ...arch.portico, ...PAVILION_FRONT[pavilionNo(rec.name)] };
+    else if (rec.archetype === 'jeffersonian-range' && /Lawn Dorm/i.test(rec.name)) front = LAWN_ROOMS;
+    else if (rec.archetype === 'jeffersonian-range' && /Range Dorm/i.test(rec.name)) { front = { ...RANGE_ARCADE, shed: { yBack: E, col: roofC } }; face = [-toLawn[0], -toLawn[1]]; }
+    else if (hotel) { front = { ...HOTEL_ARCADE, ...hotel, shed: { yBack: E, col: roofC } }; face = [-toLawn[0], -toLawn[1]]; }
+    if (front && rings.length === 1) {
+      const res = templeFront(bucket, terrain, colliders, outer, E, face, { name: rec.name, within: true, ...front });
       if (res) {
+        face = res.face; // (may be squared to the facade edge)
         const cut = clipHalf(outer, face[0], face[1], res.back);
         // only the portico's width is open; keep the rest of the band as wall
         if (cut) {
@@ -170,11 +201,25 @@ export function buildFromInventory(area, terrain, bucket, colliders) {
       // roof follows the footprint
       const rise = rec.roof.rise || 0;
       const shape = rec.roof.shape;
-      const rect = solid.length === 1 && rectangularity(o) > 0.86;
+      // a documented roof (HABS, see the inventory's roof.documented) is drawn as documented
+      const rect = solid.length === 1 && rectangularity(o) > (rec.roof.documented ? 0.75 : 0.86);
       if (rise > 0.6 && rect && shape !== 'flat') {
-        const ob = obb(o);
+        let ob = obb(o);
+        // ridge: 'across' = perpendicular to the Lawn axis (Hotel C's east/west pediments)
+        if (rec.roof.ridge === 'across' && Math.abs(ob.ux * LAWN_AXIS[0] + ob.uz * LAWN_AXIS[1]) > 0.7) ob = { ...ob, ux: -ob.uz, uz: ob.ux, hu: ob.hv, hv: ob.hu };
         capRing(m, o, E - 0.05, roofC, KIND.FLAT_ROOF, -1);
-        pitchedRoof(m, ob, E, Math.min(rise, ob.hv * 1.1), /gabled/.test(shape) ? 'gabled' : 'hipped', roofC, wallC, arch.kind, arch.cornice ? 0.3 : 0.15);
+        const rh = Math.min(rise, ob.hv * 1.1);
+        pitchedRoof(m, ob, E, rh, /gabled/.test(shape) ? 'gabled' : 'hipped', roofC, wallC, arch.kind, arch.cornice ? 0.3 : 0.15);
+        // chimneys [u, v (fractions of the box), width, depth, height above the roof]
+        if (solid === solids[0]) for (const [fu, fv, w, d, above] of hotel?.chimneys || []) {
+          const su = fu * 2 * ob.hu, sv = fv * 2 * ob.hv;
+          // roof surface over (su, sv): a hip rises with the distance to the nearest eave
+          const toEave = /gabled/.test(shape) ? ob.hv - Math.abs(sv) : Math.min(ob.hv - Math.abs(sv), ob.hu - Math.abs(su));
+          const yRoof = E + rh * Math.max(0, Math.min(1, toEave / ob.hv));
+          const x = ob.cx + ob.ux * su - ob.uz * sv, z = ob.cz + ob.uz * su + ob.ux * sv;
+          box(m, x, yRoof - 0.6, z, ob.ux, ob.uz, w, above + 0.6, d, wallC, KIND.BRICK);
+          box(m, x, yRoof + above, z, ob.ux, ob.uz, w + 0.12, 0.12, d + 0.12, white, KIND.TRIM);
+        }
       } else if (rise > 0.6 && solid.length === 1) {
         // irregular plan: one sloped band inset from every edge, then flat (a hipped
         // roof's look on any footprint, without a straight skeleton)

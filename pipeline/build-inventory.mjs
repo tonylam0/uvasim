@@ -24,6 +24,18 @@ const dir = areaDir(area);
 const read = (rel) => JSON.parse(readFileSync(new URL(rel, dir)));
 const r2 = (v) => Math.round(v * 100) / 100;
 
+// ---------- documented roofs (HABS measured drawings / data pages) ----------
+// Lidar measures the TOP of a roof well (the ridge) but its eave sampling assumes walls with
+// a flat roof line, which over-reads a low hipped roof. Where a HABS record documents the roof,
+// its shape and rise (pitch x half-span, read at the drawing's scale bar) are used and the eave
+// is derived as lidar ridge - documented rise. Keyed by UVA FM facility number.
+//   ridge: 'across'  ridge runs across the Range (perpendicular to the Lawn axis)
+const DOCUMENTED_ROOF = {
+  '0002': { shape: 'hipped', rise: 2.44, pitch: 23.5, src: 'HABS VA-193-N (LoC va1520) sheet 6, north elevation: hipped roof, 23.5 deg, 8\'-0" rise' },
+  '0006': { shape: 'gabled', rise: 2.6, pitch: 25.4, ridge: 'across', src: 'HABS VA-193-J (LoC va1301) sheets 4-5: pedimented gables east and west, 25.4 deg, 8\'-6" rise' },
+  '0010': { shape: 'hipped', rise: 2.46, pitch: 23, peak: 8.92, src: 'HABS VA-193-M (LoC va1468) data p.6: "roof of 23 degree slope ... slate"; front 38\'-1"; 29\'-3" grade to peak' },
+};
+
 // ---------- geometry helpers (flat [x,z,x,z...] rings, local metres, x east, z south) ----------
 const ringOf = (coords) => {
   const p = [];
@@ -209,7 +221,8 @@ for (const b of fm) {
   if (L && L.eave != null) {
     let rise = L.ridge - L.eave;
     const maxRise = 0.55 * minWidth(b.rings[0]); // a ~48 degree hip at most; more is tree canopy
-    if (rise > maxRise && rise > 2.2) { rec.flags.push(`ridge ${r2(rise)} m above eave exceeds roof geometry (canopy over roof?): clamped to ${r2(maxRise)}`); L.ridge = L.eave + maxRise; rise = maxRise; }
+    if (rise > maxRise && rise > 2.2) { rec.flags.push(`ridge ${r2(rise)} m above eave exceeds roof geometry (canopy over roof?): clamped to ${r2(maxRise)}`); L.ridge = L.eave + maxRise; rise = maxRise; rec._canopy = true; }
+    rec._rise = rise;
     const pitched = rise > 2.2 || /hipped|gabled|pyramidal/.test(rec.osm?.['roof:shape'] || '');
     rec.height = { eave: r2((pitched ? L.eave : L.flat) - L.gMax), ridge: r2(L.ridge - L.gMax), source: 'lidar-2015-dsm', confidence: 'measured', cover: r2(L.cover) };
     rec.roof = { shape: rec.osm?.['roof:shape'] || (pitched ? 'hipped' : 'flat'), rise: pitched ? r2(Math.min(12, Math.max(1, rise))) : 0 };
@@ -226,7 +239,36 @@ for (const b of fm) {
   const rm = roofs.filter((r) => overlaps(r.bb, b.bb) && fracInside(r.rings, b.rings) > 0.5);
   if (rm.length) { const by = {}; for (const r of rm) by[r.kind] = (by[r.kind] || 0) + polyArea(r.rings); rec.roof.material = Object.entries(by).sort((p, q) => q[1] - p[1])[0][0]; }
   rec.archetype = archetype(rec);
+  const doc = DOCUMENTED_ROOF[b.num];
+  if (doc && rec.height.confidence === 'measured') {
+    const ridge = rec.height.ridge;
+    rec.height.eave = r2(ridge - doc.rise);
+    rec.height.source += ' + HABS roof';
+    rec.roof = { ...rec.roof, shape: doc.shape, rise: doc.rise, pitch: doc.pitch, ...(doc.ridge && { ridge: doc.ridge }), documented: doc.src };
+    if (doc.peak && Math.abs(doc.peak - ridge) > 0.5) rec.flags.push(`HABS peak ${doc.peak} m vs lidar ridge ${ridge} m`);
+  }
   buildings.push(rec);
+}
+
+// Canopy over a one-storey dormitory row reads as a tall ridge. Rather than the geometric
+// maximum, such a part takes the median rise measured on the clean parts of the same row
+// type (Lawn rooms / Range rooms, east and west pooled: they are built alike).
+{
+  const rowOf = (r) => (r.archetype === 'jeffersonian-range' ? (/Lawn/i.test(r.name) ? 'lawn' : /Range/i.test(r.name) ? 'range' : null) : null);
+  const median = (a) => { const s = [...a].sort((p, q) => p - q); return s.length ? s[Math.floor(s.length / 2)] : null; };
+  for (const row of ['lawn', 'range']) {
+    const parts = buildings.filter((r) => rowOf(r) === row && r.height.confidence === 'measured');
+    const clean = parts.filter((r) => !r._canopy && r._rise > 0.3).map((r) => r._rise);
+    const med = median(clean);
+    if (med == null) continue;
+    for (const r of parts.filter((q) => q._canopy)) {
+      r.height.ridge = r2(r.height.eave + med);
+      r.roof.rise = r2(med);
+      if (r.roof.shape === 'flat') r.roof.shape = 'hipped';
+      r.flags.push(`canopy-contaminated ridge replaced by the ${row}-row median rise ${r2(med)} m (${clean.length} clean parts)`);
+    }
+  }
+  for (const r of buildings) { delete r._canopy; delete r._rise; }
 }
 
 function archetype(r) {

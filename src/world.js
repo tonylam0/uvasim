@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildBuildings, Mesher, pointInRing, centroidOf, ringArea } from './buildings.js';
-import { buildRotunda, fountainBasin, groundWalls, templeFront, pathStairs, jeffersonStatue, JEFFERSON, LAWN_AXIS, LAWN_SIDE, ROTUNDA } from './landmarks.js';
+import { buildRotunda, fountainBasin, groundWalls, templeFront, pathStairs, jeffersonStatue, JEFFERSON, LAWN_AXIS, LAWN_SIDE, ROTUNDA, COVERED } from './landmarks.js';
 import { buildingMaterial, shared } from './materials.js';
 import { buildTrees } from './trees.js';
 import { buildFromInventory } from './procedural/factory.js';
@@ -132,7 +132,7 @@ export function buildWorld(data, scene, terrain, area = null, groundMap = null) 
   console.info(`[uvasim] ${wallCount} walls from the UVA basemap`);
   tag(colliders, from, 'w');
   from = colliders.length;
-  const stairCount = pathStairs(bucket, terrain, colliders, stairList, (x, z) => inBuilding(x, z, 0.3));
+  const stairCount = pathStairs(bucket, terrain, colliders, stairList, (x, z) => inBuilding(x, z, 0.3) || COVERED.some((r) => pointInRing(x, z, r)));
   console.info(`[uvasim] ${stairCount} stair flights (${flights.length} from the UVA basemap)`);
   tag(colliders, from, 's');
   const mat = buildingMaterial();

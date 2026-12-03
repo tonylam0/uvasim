@@ -1,6 +1,6 @@
 # Geographic validation: Academical Village (Rotunda, Lawn, Ranges, Pavilion gardens)
 
-Generated 2026-12-02T23:01:37.921Z. Area = UVA FM "UNESCO Boundary" polygon. Footprint authority = UVA FM University Facilities.
+Generated 2026-12-03T12:45:40.575Z. Area = UVA FM "UNESCO Boundary" polygon. Footprint authority = UVA FM University Facilities.
 
 ## Datum registration
 
@@ -29,8 +29,8 @@ UVA FM / GES footprints are NAD83-based; reprojected without a datum transform t
 | uva-fm-0091 | Dawson's Row #3 | 1885 | 103.02 | 0 | 1 / 0.01 | 0.78 / 0.61 | 0.7 | 3.33 / 8.07 | lidar-2015-dsm (measured) | classical-brick |  |
 | uva-fm-0092 | Dawson's Row #4 | 1859 | 158.58 | 0 | 1 / 0 | 0.73 / 0.38 | 0.61 | 8.25 / 8.57 | lidar-2015-dsm (measured) | classical-brick |  |
 | uva-fm-2030-p1 | East Lawn Dorm | 1826 | 299.24 | 0 | 1 / 0.01 | 0.87 / 0.18 | 0.54 | 4.13 / 6.23 | lidar-2015-dsm (measured) | jeffersonian-range |  |
-| uva-fm-2030-p2 | East Lawn Dorm | 1826 | 257.43 | 0 | 1 / 0 | 0.9 / 0.36 | 0.56 | 4.28 / 8.96 | lidar-2015-dsm (measured) | jeffersonian-range | ridge 16.46 m above eave exceeds roof geometry (canopy over roof?): clamped to 4.68 |
-| uva-fm-2030-p3 | East Lawn Dorm | 1826 | 215 | 0 | 1 / 0.01 | 0.87 / 0.08 | 0.61 | 4.71 / 9.23 | lidar-2015-dsm (measured) | jeffersonian-range | ridge 11.1 m above eave exceeds roof geometry (canopy over roof?): clamped to 4.52 |
+| uva-fm-2030-p2 | East Lawn Dorm | 1826 | 257.43 | 0 | 1 / 0 | 0.9 / 0.36 | 0.56 | 4.28 / 6.14 | lidar-2015-dsm (measured) | jeffersonian-range | ridge 16.46 m above eave exceeds roof geometry (canopy over roof?): clamped to 4.68; canopy-contaminated ridge replaced by the lawn-row median rise 1.86 m (7 clean parts) |
+| uva-fm-2030-p3 | East Lawn Dorm | 1826 | 215 | 0 | 1 / 0.01 | 0.87 / 0.08 | 0.61 | 4.71 / 6.57 | lidar-2015-dsm (measured) | jeffersonian-range | ridge 11.1 m above eave exceeds roof geometry (canopy over roof?): clamped to 4.52; canopy-contaminated ridge replaced by the lawn-row median rise 1.86 m (7 clean parts) |
 | uva-fm-2030-p4 | East Lawn Dorm | 1826 | 141.81 | 0 | 1 / 0.01 | 0.83 / 0.26 | 0.57 | 4.43 / 6.75 | lidar-2015-dsm (measured) | jeffersonian-range |  |
 | uva-fm-2030-p5 | East Lawn Dorm | 1826 | 32.57 | 0 | 0.99 / 0.01 | 0.7 / 0.22 | 0.08 | 4.52 / 5.06 | lidar-2015-dsm (measured) | jeffersonian-range |  |
 | uva-fm-2043 | East Lawn Garage | 1826 | 21.54 | 0 | 1 / 0 | 0.91 / 0 | 0.71 | 2.8 / 2.82 | lidar-2015-dsm (measured) | jeffersonian-range |  |
@@ -39,16 +39,16 @@ UVA FM / GES footprints are NAD83-based; reprojected without a datum transform t
 | uva-fm-2045-p3 | East Range Dorm | 1826 | 98.93 | 0 | 1 / 0 | 0.9 / 0.21 | 0.18 | 4.99 / 5.09 | lidar-2015-dsm (measured) | jeffersonian-range |  |
 | uva-fm-2045-p4 | East Range Dorm | 1826 | 71.09 | 0 | 1 / 0 | 0.9 / 0.03 | 0.18 | 4.33 / 7.25 | lidar-2015-dsm (measured) | jeffersonian-range |  |
 | uva-fm-2045-p5 | East Range Dorm | 1826 | 70.54 | 0 | 1 / 0.01 | 0.95 / 0.15 | 0.17 | 4.75 / 5.07 | lidar-2015-dsm (measured) | jeffersonian-range |  |
-| uva-fm-2045-p6 | East Range Dorm | 1826 | 68.96 | 0 | 1 / 0 | 0.91 / 0.04 | 0.22 | 4.36 / 8.91 | lidar-2015-dsm (measured) | jeffersonian-range | ridge 8.54 m above eave exceeds roof geometry (canopy over roof?): clamped to 4.55 |
+| uva-fm-2045-p6 | East Range Dorm | 1826 | 68.96 | 0 | 1 / 0 | 0.91 / 0.04 | 0.22 | 4.36 / 5.88 | lidar-2015-dsm (measured) | jeffersonian-range | ridge 8.54 m above eave exceeds roof geometry (canopy over roof?): clamped to 4.55; canopy-contaminated ridge replaced by the range-row median rise 1.52 m (11 clean parts) |
 | uva-fm-0055-p1 | Garrett Hall | 1970 | 587.64 | 0 | 1 / 0 | 0.77 / 0 | 0.95 | 8.76 / 9.2 | lidar-2015-dsm (measured) | modern-academic |  |
 | uva-fm-0055-p2 | Garrett Hall | 1970 | 55.31 | 0 | 1 / 0 | 0.72 / 0.03 | 0.9 | 5.04 / 5.1 | lidar-2015-dsm (measured) | modern-academic |  |
 | uva-fm-0049 | Hospital Drive Traffic Pavilion | 1990 | 10.12 | 0 | 1 / 0 | 0.88 / 0.08 | 0.82 | ? / ? | none (unverified) | modern-academic | UNVERIFIED: no height in any source |
-| uva-fm-0002 | Hotel A | 1826 | 240.8 | 0 | 1 / 0 | 0.67 / 0.18 | 0.73 | 7.33 / 7.97 | lidar-2015-dsm (measured) | jeffersonian-hotel | VGIN disagrees (IoU 0.67) |
+| uva-fm-0002 | Hotel A | 1826 | 240.8 | 0 | 1 / 0 | 0.67 / 0.18 | 0.73 | 5.53 / 7.97 | lidar-2015-dsm + HABS roof (measured) | jeffersonian-hotel | VGIN disagrees (IoU 0.67) |
 | uva-fm-0044 | Hotel B/ Washington Hall | 1826 | 252.3 | 0 | 1 / 0 | 0.94 / 0.05 | 0.71 | 6.57 / 7.09 | lidar-2015-dsm (measured) | jeffersonian-hotel |  |
-| uva-fm-0006 | Hotel C/ Jefferson Hall | 1826 | 196.53 | 0 | 1 / 0 | 0.75 / 0.14 | 0.45 | 7.7 / 7.96 | lidar-2015-dsm (measured) | jeffersonian-hotel |  |
+| uva-fm-0006 | Hotel C/ Jefferson Hall | 1826 | 196.53 | 0 | 1 / 0 | 0.75 / 0.14 | 0.45 | 5.36 / 7.96 | lidar-2015-dsm + HABS roof (measured) | jeffersonian-hotel |  |
 | uva-fm-2048 | Hotel D | 1826 | 237.73 | 0 | 1 / 0.01 | 0.95 / 0.27 | 0.61 | 5.22 / 7.56 | lidar-2015-dsm (measured) | jeffersonian-hotel |  |
 | uva-fm-0011 | Hotel E Annex/ Colonnade Hotel | 1846 | 194.49 | 0 | 1 / 0.01 | 0.34 / 0.08 | 0.34 | 7.8 / 8.1 | lidar-2015-dsm (measured) | jeffersonian-hotel | VGIN disagrees (IoU 0.34) |
-| uva-fm-0010 | Hotel E/ Colonnade Hotel | 1826 | 221.65 | 0 | 1 / 0 | 0.44 / 0.43 | 0.37 | 6.57 / 8.81 | lidar-2015-dsm (measured) | jeffersonian-hotel | VGIN disagrees (IoU 0.44) |
+| uva-fm-0010 | Hotel E/ Colonnade Hotel | 1826 | 221.65 | 0 | 1 / 0 | 0.44 / 0.43 | 0.37 | 6.35 / 8.81 | lidar-2015-dsm + HABS roof (measured) | jeffersonian-hotel | VGIN disagrees (IoU 0.44) |
 | uva-fm-0052 | Hotel F/ Levering Hall | 1826 | 396.47 | 0 | 1 / 0.01 | 0.91 / 0.61 | 0.73 | 8.82 / 9.56 | lidar-2015-dsm (measured) | jeffersonian-hotel |  |
 | uva-fm-2027 | McGuffey Cottage | 1870 | 32.77 | 0 | 1 / 0 | 0.92 / 0.33 | 0.91 | 4.12 / 5.4 | lidar-2015-dsm (measured) | classical-brick |  |
 | uva-fm-0043 | Memorial To Enslaved Laborers | 2019 | 220.06 | 1 | 0.99 / 0.02 | — | — | ? / ? | none (unverified) | modern-academic | no vgin footprint; no osm footprint; UNVERIFIED: no height in any source |
@@ -76,7 +76,7 @@ UVA FM / GES footprints are NAD83-based; reprojected without a datum transform t
 | uva-fm-2013-p1 | West Lawn Dorm | 1826 | 286.6 | 0 | 1 / 0 | 0.89 / 0.24 | — | 4.51 / 4.73 | lidar-2015-dsm (measured) | jeffersonian-range | no osm footprint |
 | uva-fm-2013-p2 | West Lawn Dorm | 1826 | 259.37 | 0 | 1 / 0 | 0.94 / 0.19 | — | 4.5 / 5.84 | lidar-2015-dsm (measured) | jeffersonian-range | no osm footprint |
 | uva-fm-2013-p3 | West Lawn Dorm | 1826 | 245.24 | 0 | 1 / 0 | 0.83 / 0.08 | — | 4.92 / 6.1 | lidar-2015-dsm (measured) | jeffersonian-range | no osm footprint |
-| uva-fm-2013-p4 | West Lawn Dorm | 1826 | 137.05 | 0 | 1 / 0 | 0.92 / 0.78 | 0.56 | 4.59 / 9.39 | lidar-2015-dsm (measured) | jeffersonian-range | ridge 12.9 m above eave exceeds roof geometry (canopy over roof?): clamped to 4.8 |
+| uva-fm-2013-p4 | West Lawn Dorm | 1826 | 137.05 | 0 | 1 / 0 | 0.92 / 0.78 | 0.56 | 4.59 / 6.45 | lidar-2015-dsm (measured) | jeffersonian-range | ridge 12.9 m above eave exceeds roof geometry (canopy over roof?): clamped to 4.8; canopy-contaminated ridge replaced by the lawn-row median rise 1.86 m (7 clean parts) |
 | uva-fm-2013-p5 | West Lawn Dorm | 1826 | 31.58 | 0 | 1 / 0 | 0.87 / 0.84 | 0.1 | 4.73 / 5.91 | lidar-2015-dsm (measured) | jeffersonian-range |  |
 | uva-fm-2028 | West Lawn Garage | 2008 | 21.17 | 0 | 0.99 / 0.01 | 0.75 / 1.1 | 0.75 | 2.8 / 2.82 | lidar-2015-dsm (measured) | jeffersonian-range |  |
 | uva-fm-2021 | West Lawn Wash Room | 1826 | 34.79 | 0 | 1 / 0 | 0.92 / 1.22 | 0.89 | 3.98 / 4.06 | lidar-2015-dsm (measured) | jeffersonian-range |  |

@@ -313,13 +313,14 @@ function dome(m, p, E, rh, col) {
 }
 
 /** A Tuscan column: shaft + square plinth + capital. */
-export function column(m, x, z, yBase, yTop, r, col) {
+/** Tuscan column. (ux, uz): direction of the colonnade, so plinth and abacus square up with it. */
+export function column(m, x, z, yBase, yTop, r, col, ux = 1, uz = 0) {
   const SEG = 10, ring = [];
   for (let i = 0; i < SEG; i++) ring.push(x + Math.cos((i / SEG) * Math.PI * 2) * r, z + Math.sin((i / SEG) * Math.PI * 2) * r);
   walls(m, ring, yBase + 0.28, yTop - 0.3, col, KIND.TRIM, yBase, 0, 50);
-  box(m, x, yBase, z, 1, 0, r * 2.7, 0.28, r * 2.7, col, KIND.TRIM);
-  box(m, x, yTop - 0.3, z, 1, 0, r * 2.4, 0.12, r * 2.4, col, KIND.TRIM);
-  box(m, x, yTop - 0.18, z, 1, 0, r * 2.9, 0.18, r * 2.9, col, KIND.TRIM);
+  box(m, x, yBase, z, ux, uz, r * 2.7, 0.28, r * 2.7, col, KIND.TRIM);
+  box(m, x, yTop - 0.3, z, ux, uz, r * 2.4, 0.12, r * 2.4, col, KIND.TRIM);
+  box(m, x, yTop - 0.18, z, ux, uz, r * 2.9, 0.18, r * 2.9, col, KIND.TRIM);
 }
 
 // ---------------- main entry ----------------
