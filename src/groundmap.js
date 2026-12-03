@@ -210,7 +210,15 @@ export function buildGroundMap(data, terrain, renderer) {
   texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
   texture.generateMipmaps = true;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
-  return { canvas, texture, maskTexture, ox, oz, widthM, heightM, scale };
+  /** Paints a paved pad (ring in world x, z) into both maps: no grass, brick pattern. `col` (CSS colour) overrides the brick red. */
+  const pave = (ring, col = hex(PALETTE.path)) => {
+    const trace = (ctx) => { ctx.beginPath(); for (let i = 0; i < ring.length; i += 2) { const x = (ring[i] - ox) * scale, y = (ring[i + 1] - oz) * scale; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); };
+    c.fillStyle = col; trace(c); c.fill();
+    mc.fillStyle = '#00ff00'; trace(mc); mc.fill();
+    texture.needsUpdate = true;
+    maskTexture.needsUpdate = true;
+  };
+  return { canvas, texture, maskTexture, ox, oz, widthM, heightM, scale, pave };
 }
 
 function makeNoisePattern(ctx) {

@@ -2,6 +2,8 @@
 const STEP_UP = 0.35;
 // Ledges lower than FOOT_ZONE above the feet collide with a foot-sized circle.
 const FOOT_ZONE = 0.75, FOOT_R = 0.12;
+// Colliders may have an underside (y0): a player this tall walks beneath them.
+const HEAD = 1.75;
 // 2D circle-vs-footprint collision on a uniform grid. Allocation-free per query.
 import { pointInRing } from './world.js';
 
@@ -63,6 +65,7 @@ export class Collider {
       let moved = false;
       this._each(pos.x, pos.z, r, (c) => {
         if (footY >= c.h - STEP_UP) return; // low ledges and stair treads are stepped onto, not pushed against
+        if (c.y0 != null && footY + HEAD <= c.y0) return; // overhead (a passage ceiling): walk under it
         // Knee-high things (stairs, curbs, plinths) are tested with the feet, not the whole
         // body circle: the body is wider than a tread (0.31 m), so it would otherwise reach
         // the step after next, two risers up, and treat the flight as a wall.
@@ -83,7 +86,7 @@ export class Collider {
 
   /** Is (x,z) inside any building taller than y? Used by the camera spring arm. */
   blocked(x, z, y) {
-    return this._each(x, z, 0, (c) => y < c.h && pointInRing(x, z, c.p));
+    return this._each(x, z, 0, (c) => y < c.h && (c.y0 == null || y > c.y0) && pointInRing(x, z, c.p));
   }
 
   /** Highest roof under (x,z) that is at or below maxY, or -Infinity. Lets players stand on roofs. */

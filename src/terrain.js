@@ -56,6 +56,27 @@ export class Terrain {
     return e + (b - e) * (1 - u) + (d - e) * (1 - v);
   }
 
+  /**
+   * Levels a rectangle (centre, unit side axis u, half extents along u and across) to
+   * height y, blending back to the surveyed surface over `margin` metres. Must run before
+   * build(). Used for paved landings that are level in reality but not in the 2 m DEM.
+   */
+  flattenRect(cx, cz, ux, uz, halfU, halfV, y, margin = 2.5) {
+    const R = Math.hypot(halfU, halfV) + margin;
+    const c0 = Math.max(0, Math.floor((cx - R - this.x0) / this.dx)), c1 = Math.min(this.cols - 1, Math.ceil((cx + R - this.x0) / this.dx));
+    const r0 = Math.max(0, Math.floor((cz - R - this.z0) / this.dz)), r1 = Math.min(this.rows - 1, Math.ceil((cz + R - this.z0) / this.dz));
+    for (let r = r0; r <= r1; r++)
+      for (let c = c0; c <= c1; c++) {
+        const x = this.x0 + c * this.dx - cx, z = this.z0 + r * this.dz - cz;
+        const a = Math.abs(x * ux + z * uz) - halfU, b = Math.abs(-x * uz + z * ux) - halfV;
+        const out = Math.hypot(Math.max(a, 0), Math.max(b, 0));
+        if (out >= margin) continue;
+        const t = out / margin, w = 1 - t * t * (3 - 2 * t);
+        const i = r * this.cols + c;
+        this.heights[i] += (y - this.heights[i]) * w;
+      }
+  }
+
   /** Builds chunked terrain meshes textured with the painted ground map. */
   build(scene, groundMap) {
     const W = this.cols, H = this.heights;

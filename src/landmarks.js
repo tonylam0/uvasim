@@ -9,7 +9,7 @@
 // and 77 ft tall, half the Pantheon; the porticos are hexastyle. Placement comes
 // from OSM/UVA GIS footprints; the Lawn axis from the pavilion rows.
 import * as THREE from 'three';
-import { KIND, WHITE, BRICKS, walls, cap, strip, box, offsetRing, edgeNormal, ringArea, centroidOf, pointInRing } from './buildings.js';
+import { KIND, WHITE, BRICKS, walls, cap, strip, box, offsetRing, edgeNormal, ringArea, centroidOf, pointInRing, column } from './buildings.js';
 
 // Rotunda centre and the Lawn axis (unit vector from the Rotunda toward Old Cabell Hall).
 // drum centre: 2015 lidar dome (0.25, -4.3) and UVA basemap drum roof (0.61, -4.35) agree
@@ -95,10 +95,16 @@ function corinthian(m, x, z, y0, y1, r, col) {
 }
 
 /** Classical balustrade along a polyline segment (plinth, balusters, rail, pedestals). */
-function balustrade(m, ax, az, bx, bz, y, h = 0.95) {
+function balustrade(m, ax, az, bx, bz, y, h = 0.95, colliders = null) {
   const L = Math.hypot(bx - ax, bz - az);
   if (L < 0.6) return;
   const ux = (bx - ax) / L, uz = (bz - az) / L;
+  // solid to walk into: a thin wall as tall as the rail
+  if (colliders) {
+    const nx = -uz * 0.2, nz = ux * 0.2;
+    const p = [ax + nx, az + nz, bx + nx, bz + nz, bx - nx, bz - nz, ax - nx, az - nz];
+    colliders.push({ p, h: y + h, y0: y - 0.05, ...bbOf(p) }); // (walk beneath it, e.g. in a passage below)
+  }
   const at = (t) => [ax + ux * t, az + uz * t];
   const [mx, mz] = at(L / 2);
   box(m, mx, y, mz, ux, uz, L, 0.16, 0.34, white, KIND.TRIM);
@@ -243,12 +249,22 @@ const rectRing = (P, s0, s1, d0, d1) => [...P(s0, d0), ...P(s1, d0), ...P(s1, d1
 
 /** Flight of steps from floor height yTop down to the ground, starting at dStart going outward (+d). */
 function stairs(m, colliders, terrain, P, half, dStart, yTop, opts = {}) {
-  const tread = opts.tread ?? 0.31, maxRise = 0.18;
+  const tread = opts.tread ?? 0.31, maxRise = opts.maxRise ?? 0.18;
   // the foot of the stairs: iterate once so the run matches the drop (or a given landing level)
   let gF = opts.yFoot ?? terrain.heightAt(...P(0, dStart + 4));
-  let N = Math.max(0, Math.round((yTop - gF) / maxRise));
-  if (N > 0 && opts.yFoot == null) { gF = terrain.heightAt(...P(0, dStart + N * tread)); N = Math.max(0, Math.round((yTop - gF) / maxRise)); }
+  const count = (h) => opts.risers ?? Math.max(0, Math.round(h / maxRise));
+  let N = count(yTop - gF);
+  if (N > 0 && opts.yFoot == null) { gF = terrain.heightAt(...P(0, dStart + N * tread)); N = count(yTop - gF); }
   if (N === 0) return dStart;
+  // flat foot: the last step lands on one level across the whole width (the highest
+  // ground there), so no step is buried on the uphill side
+  if (opts.flatFoot) {
+    const dE = dStart + N * tread;
+    let hi = -Infinity;
+    for (const sv of [-half, -half / 2, 0, half / 2, half]) for (const dd of [dE, dE + 2.5]) hi = Math.max(hi, terrain.heightAt(...P(sv, dd)));
+    gF = hi;
+  }
+  if (opts.out) opts.out.gF = gF;
   const rise = (yTop - gF) / N;
   for (let k = 1; k <= N; k++) {
     const d0 = dStart + (k - 1) * tread, d1 = dStart + k * tread, top = yTop - k * rise;
@@ -263,7 +279,11 @@ function stairs(m, colliders, terrain, P, half, dStart, yTop, opts = {}) {
   if (opts.cheeks !== false) {
     const cw = opts.cheekW ?? 0.45, curb = 0.3;
     for (const sg of [-1, 1]) {
-      const s0 = sg * half, s1 = sg * (half + cw);
+      // where a wall stands beside the flight (opts.edge: its |side|), the cheek runs
+      // against it, so neither a slot nor a rail buried in the wall is left
+      const e = opts.edge?.(sg);
+      const sOut = e ?? half + cw, sIn = e == null ? half : Math.min(half, e - 0.25);
+      const s0 = sg * sIn, s1 = sg * sOut;
       const ring = rectRing(P, Math.min(s0, s1), Math.max(s0, s1), dStart, dEnd + 0.25);
       const dOf = (x, z) => (x - P(0, 0)[0]) * P.fx + (z - P(0, 0)[1]) * P.fz;
       const yT = (x, z) => yTop + curb - Math.min(Math.max((dOf(x, z) - dStart) / (dEnd - dStart), 0), 1) * (yTop - gF);
@@ -273,7 +293,7 @@ function stairs(m, colliders, terrain, P, half, dStart, yTop, opts = {}) {
       m.flatTri(c(0), c(2), c(3), opts.col ?? marble, KIND.TRIM, 1);
       // collider steps down with the curb so the cheek can be stepped over at the bottom
       for (let k = 0; k < N; k++) addCollider(colliders, rectRing(P, Math.min(s0, s1), Math.max(s0, s1), dStart + k * tread, dStart + (k + 1) * tread), yTop + curb - k * rise);
-      const so = sg * (half + cw / 2);
+      const so = sg * (sIn + sOut) / 2;
       const a = P(so, dStart + 0.15), b = P(so, dEnd);
       bar(m, [a[0], yTop + curb + 0.9, a[1]], [b[0], gF + curb + 0.9, b[1]], 0.025, ironCol);
       for (const [p, y] of [[a, yTop + curb], [b, gF + curb]]) box(m, p[0], y, p[1], P.ux, P.uz, 0.05, 0.92, 0.05, ironCol, KIND.PLAIN);
@@ -415,11 +435,18 @@ export function buildRotunda(bucket, terrain, colliders, terrace, opts = {}) {
 
   // Levels. Y0 = Lawn grade at the foot of the south stairs.
   const Y0 = terrain.heightAt(...P(0, PF + 7.6));
-  const Yt = Y0 + 4.2;        // terrace walk and portico floor
-  const Ytop = Yt + 7.6;      // column tops
-  const Ec = Ytop + 1.8;      // top of the entablature / drum cornice
-  const Ya = Ec + 1.1;        // top of the attic
-  const Yd = Y0 + 23.5;       // top of the dome: building is as tall as it is wide
+  // Heights from the 2022 Historic Structure Report (Office of the Architect,
+  // documents/rotunda-hsr, printed pp. 274-293 = PDF pp. 288-307) tied to the 2015 lidar (heights above Y0):
+  //   lidar: terrace walks 2.62, attic rim 17.5, portico ridge 16.4, oculus curb 24.3
+  //   HSR: columns 28'6.5" with base and capital, entablature 6'0", attic wall 12'8.5" +
+  //   1'8.25" cornice; 8.70 + 1.83 + 3.87 + 0.51 = 14.91 = 17.5 - 2.59 (lidar floor 2.62)
+  const Yt = Y0 + 2.62;       // terrace walk and portico floor (lidar)
+  const Ytop = Yt + 8.70;     // column tops (HSR 28'6.5")
+  const Ec = Ytop + 1.83;     // top of the entablature (HSR 6'0")
+  const Ya = Ec + 3.87 + 0.51; // top of the attic (HSR wall 12'8.5" + cornice 1'8.25")
+  const Yd = Y0 + 24.3;       // oculus curb (lidar)
+  const pedRise = Y0 + 16.4 - Ec - 0.12; // portico pediment ridge (lidar)
+  const ORDER = (Ytop - Yt) / 7.6; // window tiers were proportioned to the old 7.6 m order
 
   // ---- drum ----
   let gLow = Infinity;
@@ -431,11 +458,11 @@ export function buildRotunda(bucket, terrain, colliders, terrace, opts = {}) {
   // Under each portico: a pedimented door, flanked by windows; outside the porticos three
   // bays on each side, east and west.
   const axA = Math.atan2(AX[1], AX[0]);
-  const lowY0 = Yt + 0.55, lowY1 = Yt + 3.3, upY0 = Yt + 4.7, upY1 = Yt + 6.65, ww = 1.2;
+  const lowY0 = Yt + 0.55, lowY1 = Yt + 3.3 * ORDER, upY0 = Yt + 4.7 * ORDER, upY1 = Yt + 6.65 * ORDER, ww = 1.2;
   for (const base of [axA, axA + Math.PI]) {
     for (const sOff of [-5.4, -2.7, 0, 2.7, 5.4]) {
       const a = base + Math.asin(sOff / R);
-      if (sOff === 0) drumOpening(m, cx, cz, R, a, Yt + 0.02, Yt + 3.55, 1.6, { door: true, hood: true });
+      if (sOff === 0) drumOpening(m, cx, cz, R, a, Yt + 0.02, Yt + 3.55 * ORDER, 1.6, { door: true, hood: true });
       else drumOpening(m, cx, cz, R, a, lowY0, lowY1, ww, { hood: true });
       drumOpening(m, cx, cz, R, a, upY0, upY1, ww);
     }
@@ -491,15 +518,57 @@ export function buildRotunda(bucket, terrain, colliders, terrace, opts = {}) {
   annulus(m, cx, cz, 0, 1.7, Yd, new THREE.Color('#9aa3a8'), KIND.TRIM, 1, 24);
   addCollider(colliders, circleRing(cx, cz, R + 0.1, 32), Ya);
 
+  // ---- terrace wings: brick arcade with lunettes, walkway and balustrade on top ----
+  // The mapped terrace outline runs straight across both portico fronts (on the north
+  // 2.5 m past the portico floor), which would bury the top of the stairs: notch it.
+  // `terrace` is either the surveyed wing roofs (UVA basemap: two C-shaped wings, each
+  // wrapped around a sunken garden court) or, failing that, the single OSM outline.
+  const wingRings = !terrace ? [] : Array.isArray(terrace[0])
+    // the wings' inner ends follow the drum's cornice line (r ~ 12.2): tuck those vertices
+    // inside the drum so no wall stands just in front of it
+    ? terrace.map((r) => {
+      const o = r.slice();
+      for (let i = 0; i < o.length; i += 2) {
+        const dx = o[i] - cx, dz = o[i + 1] - cz, d = Math.hypot(dx, dz);
+        if (d < R + 0.9) { o[i] = cx + (dx / d) * (R - 0.4); o[i + 1] = cz + (dz / d) * (R - 0.4); }
+      }
+      return o;
+    })
+    : [notchRing(terrace, cx, cz, PW + 0.8, PF + 0.3)]; // (south dimensions: the wider notch)
+  const outer = opts.outline;
+  const sdOf = (x, z) => [(x - cx) * SD[0] + (z - cz) * SD[1], (x - cx) * AX[0] + (z - cz) * AX[1]];
+  const toXZ = (sv, dv) => [cx + SD[0] * sv + AX[0] * dv, cz + SD[1] * sv + AX[1] * dv];
+  // the wings' stair-side faces, where a wing runs beside a portico's stairs (|s| at
+  // distance d out from the drum, on side sgS; null if no wing is there)
+  const wingEdge = (sgS, dv, near) => {
+    let best = null;
+    for (const r of wingRings) for (const v of crossings(toSD(r), 1, dv))
+      if (Math.sign(v) === sgS && Math.abs(Math.abs(v) - near) < 0.8 && (best === null || Math.abs(v) < best)) best = Math.abs(v);
+    return best;
+  };
+
   // ---- porticos (south faces the Lawn, north faces University Avenue) ----
   for (const sg of [1, -1]) {
     const { PF, PW } = PORTICO[sg];
     const Q = frame(cx, cz, AX[0] * sg, AX[1] * sg);
-    const dBack = R - 1.2;
+    // the slab runs back into the drum far enough to meet its curve at the outer corners
+    const dBack = Math.sqrt(R * R - (PW + 0.3) ** 2) - 0.25;
     // floor slab
     const [fx, fz] = Q(0, (dBack + PF + 0.3) / 2);
     box(m, fx, Yt - 0.5, fz, Q.ux, Q.uz, PW * 2 + 0.6, 0.5, PF + 0.3 - dBack, marble, KIND.TRIM);
     addCollider(colliders, rectRing(Q, -PW - 0.3, PW + 0.3, dBack, PF + 0.3), Yt);
+    // the mapped wings are not quite symmetric: where one stands back from the slab's
+    // side, carry the floor out to its face
+    for (const ls of [-1, 1]) {
+      const e = wingEdge(sg * ls, sg * (PF - 0.5), PW + 0.3);
+      if (e == null || e < PW + 0.32) continue;
+      let d0 = PF - 0.5; // back only as far as the wing runs (not over a court)
+      while (d0 - 0.25 > dBack && wingEdge(sg * ls, sg * (d0 - 0.25), PW + 0.3) != null) d0 -= 0.25;
+      if (d0 - 0.25 <= dBack) d0 = dBack;
+      const [gx, gz] = Q(ls * (PW + 0.25 + e + 0.05) / 2, (d0 + PF + 0.3) / 2);
+      box(m, gx, Yt - 0.5, gz, Q.ux, Q.uz, e + 0.05 - (PW + 0.25), 0.5, PF + 0.3 - d0, marble, KIND.TRIM);
+      addCollider(colliders, rectRing(Q, Math.min(ls * (PW + 0.25), ls * (e + 0.05)), Math.max(ls * (PW + 0.25), ls * (e + 0.05)), d0, PF + 0.3), Yt);
+    }
     // six Corinthian columns across the front, returns two deep at the sides
     const cr = 0.46;
     const colAt = (s, d) => {
@@ -509,8 +578,9 @@ export function buildRotunda(bucket, terrain, colliders, terrace, opts = {}) {
     };
     const front = PF - 0.65;
     for (let k = 0; k < 6; k++) colAt(-PW + 0.65 + (k * (PW * 2 - 1.3)) / 5, front);
-    // side returns, two deep where the portico is deep enough (only one on the north)
-    for (const s of [-PW + 0.65, PW - 0.65]) for (const d of [front - 2.9, front - 5.6]) {
+    // side returns two deep on the south ("ten columns ... projects three bays", HSR p. 277);
+    // the north portico is "only one bay deep" (HSR p. 280): front row only
+    if (sg === 1) for (const s of [-PW + 0.65, PW - 0.65]) for (const d of [front - 2.9, front - 5.6]) {
       if (Math.hypot(s, d) > R + 0.7) colAt(s, d);
     }
     // entablature: architrave, frieze, cornice
@@ -522,7 +592,7 @@ export function buildRotunda(bucket, terrain, colliders, terrace, opts = {}) {
     underside(m, ex, Ytop - 0.005, ez, Q.ux, Q.uz, PW * 2, PF - dBack);
     underside(m, kx, Ec - 0.4, kz, Q.ux, Q.uz, PW * 2 + 0.7, PF + 0.35 - dBack);
     // soffit band under the architrave between the column rows is the box underside
-    pediment(m, Q, Ec, PW + 0.35, PF + 0.35, dBack, 2.8, 1, { over: 0.4 });
+    pediment(m, Q, Ec, PW + 0.35, PF + 0.35, dBack, pedRise, 1, { over: 0.4 });
     // the clock in the south pediment
     if (sg === 1) {
       const [ox, oz] = Q(0, PF + 0.38);
@@ -545,99 +615,409 @@ export function buildRotunda(bucket, terrain, colliders, terrace, opts = {}) {
     // side, so there it is two flights: marble to a landing, then a lower flight between
     // box hedges down to the brick plaza.
     const gFoot = terrain.heightAt(...Q(0, PF + 8));
-    if (Yt - gFoot > 5.5) {
-      const yLand = Yt - 3.2;
-      const d1 = stairs(m, colliders, terrain, Q, PW + 0.3, PF + 0.3, Yt, { yFoot: yLand });
+    if (sg === -1 && Yt - gFoot > 5.5) {
+      // North (HSR p. 293): marble flight between cheek walls, 6.5" risers and 1'1" treads,
+      // to a brick landing (lidar: 1.1 m below Y0, ending ~27 m out), then sixteen risers
+      // down to the intermediate terrace.
+      const yLand = Y0 - 1.1;
+      const d1 = stairs(m, colliders, terrain, Q, PW + 0.3, PF + 0.3, Yt, { yFoot: yLand, tread: 0.33, maxRise: 0.165,
+        edge: (ls) => wingEdge(sg * ls, sg * (PF + 0.8), PW + 0.3) });
       const dl0 = d1, dl1 = d1 + 3;
       const [lx, lz] = Q(0, (dl0 + dl1) / 2);
       const gl = Math.min(terrain.heightAt(lx, lz), yLand) - 0.8;
       box(m, lx, gl, lz, Q.ux, Q.uz, PW * 2 + 1.5, yLand - gl, dl1 - dl0, marble, KIND.TRIM);
       addCollider(colliders, rectRing(Q, -PW - 0.75, PW + 0.75, dl0, dl1), yLand);
       const lowHalf = PW - 1.2;
-      const d2 = stairs(m, colliders, terrain, Q, lowHalf, dl1, yLand, { cheekW: 0.5 });
+      const d2 = stairs(m, colliders, terrain, Q, lowHalf, dl1, yLand, { cheekW: 0.5, risers: 16, tread: 0.33 });
       for (const sg of [-1, 1]) {
         const a = Q(sg * (lowHalf + 1.2), dl1 + 0.3), b = Q(sg * (lowHalf + 1.2), d2 + 0.5);
         hedge(m, terrain, a[0], a[1], b[0], b[1], 1.0, 1.0);
       }
     } else {
-      stairs(m, colliders, terrain, Q, PW + 0.3, PF + 0.3, Yt);
+      // South (HSR p. 277): fifteen marble risers down to the sidewalk; the cheek walls on
+      // the Jefferson drawings "were never constructed"
+      const foot = {};
+      const dEnd = stairs(m, colliders, terrain, Q, PW + 0.3, PF + 0.3, Yt, sg === 1 ? { risers: 15, cheeks: false, tread: 0.33, flatFoot: true, out: foot } : {});
+      if (sg === 1) {
+        // the brick walk at the foot of the steps (Constantine Path runs across it): level
+        // level the ground a little beyond the pad (the DEM is a 2 m grid) and pave it
+        const w = PW + 2.5, dep = 3.2, [ax, az] = Q(0, dEnd + dep / 2);
+        terrain.flattenRect(ax, az, Q.ux, Q.uz, w + 1.2, dep / 2 + 1.2, foot.gF);
+        opts.groundMap?.pave(rectRing(Q, -w, w, dEnd - 0.2, dEnd + dep));
+      }
     }
   }
 
-  // ---- terrace wings: brick arcade with lunettes, walkway and balustrade on top ----
-  // The mapped terrace outline runs straight across both portico fronts (on the north
-  // 2.5 m past the portico floor), which would bury the top of the stairs: notch it.
-  // `terrace` is either the surveyed wing roofs (UVA basemap: two C-shaped wings, each
-  // wrapped around a sunken garden court) or, failing that, the single OSM outline.
-  const wingRings = !terrace ? [] : Array.isArray(terrace[0])
-    // the wings' inner ends follow the drum's cornice line (r ~ 12.2): tuck those vertices
-    // inside the drum so no wall stands just in front of it
-    ? terrace.map((r) => {
-      const o = r.slice();
-      for (let i = 0; i < o.length; i += 2) {
-        const dx = o[i] - cx, dz = o[i + 1] - cz, d = Math.hypot(dx, dz);
-        if (d < R + 0.9) { o[i] = cx + (dx / d) * (R - 0.4); o[i + 1] = cz + (dz / d) * (R - 0.4); }
-      }
-      return o;
-    })
-    : [notchRing(terrace, cx, cz, PW + 0.8, PF + 0.3)]; // (south dimensions: the wider notch)
-  const outer = opts.outline;
-  for (const terrace of wingRings) {
+  for (const wingRing of wingRings) {
     const tm = (x, z) => bucket(x, z);
-    const s = Math.sign(ringArea(terrace)) || 1;
-    const [tx, tz] = centroidOf(terrace);
+    const s = Math.sign(ringArea(wingRing)) || 1;
+    const [tx, tz] = centroidOf(wingRing);
     const mT = tm(tx, tz);
     const y0 = (x, z) => Math.min(terrain.heightAt(x, z) - 0.8, Yt - 0.5);
-    // where the ground falls away (University Avenue side) the arcade wall is a full storey:
-    // tall round-arched windows instead of lunettes
-    const tall = (ax, az, bx, bz) => (terrain.heightAt((ax + bx) / 2, (az + bz) / 2) < Y0 - 1.8 ? KIND.TERRACE_TALL : KIND.TERRACE);
-    walls(mT, terrace, y0, Yt - 0.22, brick, KIND.TERRACE, Y0, Yt - 0.22 - Y0, 20, tall);
-    const cope = offsetRing(terrace, 0.1, s);
-    walls(mT, cope, Yt - 0.22, Yt + 0.02, white, KIND.TRIM, Y0, 0, 20);
-    strip(mT, terrace, cope, Yt - 0.22, white, KIND.TRIM, -1);
-    cap(mT, cope, Yt + 0.02, walk, KIND.FLAT_ROOF, 1);
-    addCollider(colliders, terrace, Yt + 0.02);
-    // clipped box hedge along the foot of the north (University Avenue) terrace walls
-    for (let i = 0, nT = terrace.length / 2; i < nT; i++) {
-      const j = (i + 1) % nT;
-      const [enx, enz] = edgeNormal(terrace, i, j, s);
-      if (-(enx * AX[0] + enz * AX[1]) < 0.7) continue;
-      const ax = terrace[i * 2] + enx * 1.1, az = terrace[i * 2 + 1] + enz * 1.1;
-      const bx = terrace[j * 2] + enx * 1.1, bz = terrace[j * 2 + 1] + enz * 1.1;
-      // leave the stair opening clear, and keep out of the garden courts
-      const mid = (x, z) => Math.abs((x - cx) * SD[0] + (z - cz) * SD[1]);
-      if (mid((ax + bx) / 2, (az + bz) / 2) < PW + 2) continue;
-      if (outer && pointInRing((ax + bx) / 2 + enx * 2, (az + bz) / 2 + enz * 2, outer)) continue;
-      hedge(tm((ax + bx) / 2, (az + bz) / 2), terrain, ax, az, bx, bz, 1.2, 1.0);
+    // ---- what is solid and what is open (HSR 2022 pp. 285-290, 306-308) ----
+    // Each C-shaped wing is a south wing (Jefferson's gymnasium, nine bays), a Stanford White
+    // colonnade (eight bays, Tuscan columns, open both sides) and a north wing. Open under the
+    // walk: the south wing's inner end bay (a passage from the steps beside the portico stair
+    // through to the court, "arched openings in each wall"), the outer end bays of both wings
+    // and the colonnade between them: one covered walk from the Lawn side to University Ave.
+    const sd = toSD(wingRing);
+    const south = lawnFace(wingRing, sdOf);
+    const sg = Math.sign(centroidOf(sd)[0]) || 1;
+    const atS = crossings(sd, 1, 0), atD = crossings(sd, 0, sg * 20); // s where d = 0; d where |s| = 20
+    const solids = [], covered = [];
+    let cuts = [];
+    if (south && atS.length >= 2 && atD.length >= 4) {
+      const { sIn, sOut, dAt } = south;
+      const dCN = Math.max(...atD.filter((v) => v < 0)), dCS = Math.min(...atD.filter((v) => v > 0));
+      // the colonnade's court-side line is not quite parallel to the axis: cut at its
+      // innermost point so no sliver of wall is left standing along it
+      let sCol = Infinity;
+      for (let dv = dCN + 0.5; dv < dCS - 0.5; dv += 0.5) for (const v of crossings(sd, 1, dv)) if (Math.abs(v) > 15) sCol = Math.min(sCol, Math.abs(v));
+      sCol -= 0.05;
+      const sEdge = Math.max(...atS.map(Math.abs));
+      const dN = Math.min(...atD), dS = Math.max(...atD);
+      const sCut = sIn + (sOut - sIn) / 9; // the inner end bay
+      const span = (lo, hi) => (sg > 0 ? [lo, hi] : [-hi, -lo]);
+      const piece = (sr, d0, d1) => { const r = clipBox(sd, ...span(...sr), d0, d1); return r && fromSD(r); };
+      solids.push(piece([sCut, sCol], 0, Infinity), piece([-Infinity, sCol], -Infinity, 0));
+      const inner = piece([-Infinity, sCut], 0, Infinity), outerStrip = piece([sCol, Infinity], -Infinity, Infinity);
+      if (inner) covered.push(inner);
+      if (outerStrip) covered.push(outerStrip);
+      const yC = Yt - 1.0; // ceiling: HSR colonnade 11'7", archways 10'6" above the paving
+      const S = (v) => sg * v;
+      // inner passage: arches to the Lawn-side steps and to the court; blind wall on the stair side
+      arcade(mT, colliders, terrain, toXZ, [S(sIn), dAt(S(sIn))], [S(sCut), dAt(S(sCut))], 1, yC);
+      arcade(mT, colliders, terrain, toXZ, [S(sIn), dCS], [S(sCut), dCS], 1, yC);
+      { const [x, z] = toXZ(S(sIn + 0.15), (dCS + dAt(S(sIn))) / 2), g = terrain.heightAt(x, z) - 0.6;
+        box(mT, x, g, z, AX[0], AX[1], dAt(S(sIn)) - dCS, yC - g, 0.3, brick, KIND.BRICK); }
+      addCollider(colliders, sdRect(toXZ, S(sIn), S(sIn + 0.3), dCS, dAt(S(sIn))), yC);
+      // outer bays: three arches along the outside, one at the end, a connecting archway
+      for (const [d0, d1, dEnd] of [[dCS, dS, dAt(S(sEdge - 0.5))], [dN, dCN, dN]]) {
+        arcade(mT, colliders, terrain, toXZ, [S(sEdge), d0], [S(sEdge), d1], 3, yC);
+        arcade(mT, colliders, terrain, toXZ, [S(sCol), dEnd], [S(sEdge), dEnd], 1, yC);
+        arcade(mT, colliders, terrain, toXZ, [S(sCol), d0 === dCS ? dCS : dCN], [S(sEdge), d0 === dCS ? dCS : dCN], 1, yC);
+      }
+      // the colonnade: eight bays of Tuscan columns on both sides, white marble soffit above
+      const yCol = yC - 0.35;
+      for (const sv of [sCol + 0.3, sEdge - 0.3]) {
+        for (let k = 1; k < 8; k++) {
+          const [x, z] = toXZ(S(sv), dCN + ((dCS - dCN) * k) / 8), g = terrain.heightAt(x, z);
+          column(mT, x, z, g - 0.05, yCol, 0.2, white);
+          addCollider(colliders, sdRect(toXZ, S(sv - 0.22), S(sv + 0.22), dCN + ((dCS - dCN) * k) / 8 - 0.22, dCN + ((dCS - dCN) * k) / 8 + 0.22), yCol);
+        }
+        const [bx, bz] = toXZ(S(sv), (dCN + dCS) / 2);
+        box(mT, bx, yCol, bz, AX[0], AX[1], dCS - dCN, Yt - 0.22 - yCol, 0.68, white, KIND.TRIM);
+      }
+      for (const cov of covered) {
+        cap(mT, cov, yC, white, KIND.TRIM, -1);
+        walls(mT, cov, yC, Yt - 0.22, brick, KIND.BRICK, Y0, Yt - 0.22 - Y0, 20);
+        colliders.push({ p: cov, h: Yt + 0.02, y0: yC, ...bbOf(cov) });
+        opts.groundMap?.pave(cov); // herringbone brick paving (HSR)
+      }
+      // Lawn face: seven lunettes over a white base between the open end bays
+      const bw = (sCol - sCut) / 7;
+      for (let k = 0; k < 7; k++) lunette(mT, toXZ, S(sCut + (k + 0.5) * bw), dAt, terrain);
+      const sm = S((sCut + sCol) / 2), [bx, bz] = toXZ(sm, dAt(sm) + 0.02);
+      box(mT, bx, terrain.heightAt(bx, bz) - 0.4, bz, SD[0], SD[1], sCol - sCut - 0.6, 0.85, 0.12, baseWhite, KIND.TRIM);
+      for (const c of covered) {
+        const cope = offsetRing(c, 0.1, Math.sign(ringArea(c)) || 1);
+        walls(mT, cope, Yt - 0.22, Yt + 0.02, white, KIND.TRIM, Y0, 0, 20);
+        strip(mT, c, cope, Yt - 0.22, white, KIND.TRIM, -1);
+        cap(mT, cope, Yt + 0.02, walk, KIND.FLAT_ROOF, 1);
+      }
+      cuts = [sCut, sCol];
+      // the sunken garden court, paved since the 2012-16 renovation: brick throughout, a
+      // band along the walls edged in light stone, the field inside it a darker brick
+      // (no lawn: the basemap's turf patches here predate the paving)
+      if (opts.groundMap) {
+        const sIn0 = 0, band = 2.4, edge = 0.3;
+        const rect = (s0, s1, d0, d1, col) => {
+          const [a, b] = sg > 0 ? [s0, s1] : [-s1, -s0];
+          opts.groundMap.pave(sdRect(toXZ, a, b, d0, d1), col);
+        };
+        rect(sIn0, sCol, dCN, dCS);
+        const i0 = R + 1.2, i1 = sCol - band, j0 = dCN + band, j1 = dCS - band;
+        rect(i0, i1, j0, j1, '#cdc6b6'); // stone edging
+        rect(i0 + edge, i1 - edge, j0 + edge, j1 - edge, '#7d4536');
+      }
+    } else solids.push(wingRing);
+    const onCut = (ax, az, bx, bz) => cuts.some((c) => Math.abs(Math.abs(sdOf(ax, az)[0]) - c) < 0.05 && Math.abs(Math.abs(sdOf(bx, bz)[0]) - c) < 0.05);
+    // walls: the Lawn face's openings are geometry; the court faces carry the tall arched
+    // windows (HSR p. 285: 6/6 sash with fanlights); so does the University Avenue side
+    const tall = (ax, az, bx, bz) => {
+      if (onCut(ax, az, bx, bz)) return KIND.BRICK;
+      const [ms, md] = sdOf((ax + bx) / 2, (az + bz) / 2);
+      if (south && md > 14 && Math.abs(ms) < Math.abs(south.sOut) + 0.5) return KIND.BRICK;
+      if (Math.abs(md) < 14) return KIND.TERRACE_TALL; // court side
+      return terrain.heightAt((ax + bx) / 2, (az + bz) / 2) < Y0 - 1.8 ? KIND.TERRACE_TALL : KIND.TERRACE;
+    };
+    for (const terrace of solids.filter(Boolean)) {
+      const st = Math.sign(ringArea(terrace)) || 1;
+      walls(mT, terrace, y0, Yt - 0.22, brick, KIND.TERRACE, Y0, Yt - 0.22 - Y0, 20, tall);
+      const cope = offsetRing(terrace, 0.1, st);
+      walls(mT, cope, Yt - 0.22, Yt + 0.02, white, KIND.TRIM, Y0, 0, 20);
+      strip(mT, terrace, cope, Yt - 0.22, white, KIND.TRIM, -1);
+      cap(mT, cope, Yt + 0.02, walk, KIND.FLAT_ROOF, 1);
+      addCollider(colliders, terrace, Yt + 0.02);
+      // clipped box hedge along the foot of the north (University Avenue) terrace walls
+      for (let i = 0, nT = terrace.length / 2; i < nT; i++) {
+        const j = (i + 1) % nT;
+        const [enx, enz] = edgeNormal(terrace, i, j, st);
+        if (-(enx * AX[0] + enz * AX[1]) < 0.7) continue;
+        const ax = terrace[i * 2] + enx * 1.1, az = terrace[i * 2 + 1] + enz * 1.1;
+        const bx = terrace[j * 2] + enx * 1.1, bz = terrace[j * 2 + 1] + enz * 1.1;
+        // leave the stair opening clear, and keep out of the garden courts
+        const mid = (x, z) => Math.abs((x - cx) * SD[0] + (z - cz) * SD[1]);
+        if (mid((ax + bx) / 2, (az + bz) / 2) < PW + 2) continue;
+        if (outer && pointInRing((ax + bx) / 2 + enx * 2, (az + bz) / 2 + enz * 2, outer)) continue;
+        hedge(tm((ax + bx) / 2, (az + bz) / 2), terrain, ax, az, bx, bz, 1.2, 1.0);
+      }
     }
-    // balustrade, inset from the edge, skipped inside the drum and at the porticos
-    const inner = offsetRing(terrace, -0.25, s);
+    // balustrade, inset from the edge, wherever the walk's edge drops away: not where it
+    // runs flush into a portico floor, over the stairs, or into the drum
+    const inner = offsetRing(wingRing, -0.25, s); // (the passages are under the walk)
     const n = inner.length / 2;
-    const skip = (x, z) => {
-      const rx = x - cx, rz = z - cz;
-      if (Math.hypot(rx, rz) < R + 0.6) return true;
-      const d = rx * AX[0] + rz * AX[1], sd = rx * SD[0] + rz * SD[1];
-      return Math.abs(sd) < PW + 1.2 && Math.abs(d) > R - 2;
+    const skip = (x, z, nx, nz) => {
+      if (Math.hypot(x - cx, z - cz) < R + 0.1) return true;
+      // what lies just beyond the edge
+      const [so, dO] = sdOf(x + nx * 0.6, z + nz * 0.6);
+      if (Math.hypot(so, dO) < R) return true;
+      const { PF: pf, PW: pw } = PORTICO[Math.sign(dO) || 1];
+      // over the stairs (they carry their own cheeks and rails; the north cheeks stand
+      // proud of the flight, the south flight has none)
+      if (Math.abs(dO) > pf) return Math.abs(so) < (dO > 0 ? pw + 0.55 : pw + 1.2);
+      // onto the portico floor, level with the walk
+      return Math.abs(so) < pw + 0.35;
     };
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
       const ax = inner[i * 2], az = inner[i * 2 + 1], bx = inner[j * 2], bz = inner[j * 2 + 1];
       const L = Math.hypot(bx - ax, bz - az);
-      // split long edges so the skip test can cut around the drum and porticos
-      const parts = Math.max(1, Math.ceil(L / 2.4));
+      const [nx, nz] = edgeNormal(inner, i, j, s);
+      // split edges finely so each rail stops where the edge stops dropping away
+      const parts = Math.max(1, Math.ceil(L / 0.25));
       let runStart = null;
       for (let k = 0; k <= parts; k++) {
         const t = k / parts, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
-        const ok = k < parts ? !skip(ax + (bx - ax) * (t + 0.5 / parts), az + (bz - az) * (t + 0.5 / parts)) : false;
+        const ok = k < parts ? !skip(ax + (bx - ax) * (t + 0.5 / parts), az + (bz - az) * (t + 0.5 / parts), nx, nz) : false;
         if (ok && runStart === null) runStart = [x, z];
         if (!ok && runStart !== null) {
-          balustrade(tm(x, z), runStart[0], runStart[1], x, z, Yt + 0.02);
+          balustrade(tm(x, z), runStart[0], runStart[1], x, z, Yt + 0.02, 0.85, colliders); // HSR: 2'9.5"
           runStart = null;
         }
       }
     }
+    // where the south wing stops short of the drum, the portico floor's side drops straight
+    // into the court: rail it, joining the court-side balustrade
+    const near = [];
+    for (let i = 0; i < wingRing.length; i += 2) { const [vs, vd] = sdOf(wingRing[i], wingRing[i + 1]); if (vd > 0) near.push([Math.hypot(vs, vd), vs, vd]); }
+    near.sort((p, q) => p[0] - q[0]);
+    if (near.length && near[0][0] > R + 0.9) {
+      const [, vs, vd] = near[0], sgn = Math.sign(vs), x = sgn * (PW + 0.1), dl = vd + 0.25;
+      // close the slot under the portico floor between its side, the drum and the wing: a
+      // brick pier up to the slab's underside (the floor above stays the portico's marble)
+      const sA = sgn * (PW - 0.6), sB = sgn * Math.min(Math.abs(vs), PW + 0.27), dA = Math.sqrt(R * R - PW * PW) - 0.6;
+      const ring = sdRect(toXZ, Math.min(sA, sB), Math.max(sA, sB), dA, vd + 0.05);
+      walls(mT, ring, y0, Yt - 0.5, brick, KIND.BRICK, Y0, Yt - 0.5 - Y0, 20);
+      // one rail along the floor's edge from the drum, turning to meet the court balustrade
+      const A = toXZ(x, Math.sqrt(R * R - x * x) - 0.1), B = toXZ(x, dl), Cc = toXZ(vs + sgn * 0.25, dl);
+      balustrade(mT, ...A, ...B, Yt + 0.02, 0.85, colliders);
+      balustrade(mT, ...B, ...Cc, Yt + 0.02, 0.85, colliders);
+    }
+  }
+  // where the walks and portico floors meet the round drum their straight edges leave
+  // slivers open: a narrow paved collar around the drum, only where there is floor
+  const onFloor = (x, z) => {
+    const sv = (x - cx) * SD[0] + (z - cz) * SD[1], dv = (x - cx) * AX[0] + (z - cz) * AX[1];
+    if (Math.abs(sv) < PORTICO[Math.sign(dv) || 1].PW + 0.3) return marble;
+    return wingRings.some((r) => pointInRing(x, z, r)) ? walk : null;
+  };
+  const NC = 160, r0 = R - 0.1, r1 = R + 1.0;
+  for (let i = 0; i < NC; i++) {
+    const a0 = (i / NC) * Math.PI * 2, a1 = ((i + 1) / NC) * Math.PI * 2, am = (a0 + a1) / 2;
+    let col = null;
+    for (const rr of [R + 0.3, R + 0.7, R + 1.1]) col = col || onFloor(cx + Math.cos(am) * rr, cz + Math.sin(am) * rr);
+    for (const aa of [a0, a1]) col = col || onFloor(cx + Math.cos(aa) * (R + 0.5), cz + Math.sin(aa) * (R + 0.5));
+    if (!col) continue;
+    const q = [cx + Math.cos(a0) * r0, cz + Math.sin(a0) * r0, cx + Math.cos(a0) * r1, cz + Math.sin(a0) * r1,
+      cx + Math.cos(a1) * r1, cz + Math.sin(a1) * r1, cx + Math.cos(a1) * r0, cz + Math.sin(a1) * r0];
+    cap(m, q, Yt + 0.01, col, col === walk ? KIND.FLAT_ROOF : KIND.TRIM, 1);
+    addCollider(colliders, q, Yt + 0.02);
   }
   return { top: Yd, floor: Yt };
+}
+
+// ------------------------------------------------------------------ Rotunda terrace wings
+const dtri = (m, a, b, c, n, col, kind, e = 0, t = 0) => ntri(m, a, b, c, n, col, kind, e, t); // (Mesher.tri orients by normal)
+const baseWhite = new THREE.Color('#e4dfd3');
+const archBrick = new THREE.Color(BRICKS[2] ?? BRICKS[1]).multiplyScalar(0.9);
+
+/** The wing's Lawn-facing face: its |side| extent and a lookup of its along-axis position. */
+function lawnFace(ring, sdOf) {
+  const n = ring.length / 2, edges = [];
+  let sIn = Infinity, sOut = -Infinity, sg = 0;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const [s0, d0] = sdOf(ring[i * 2], ring[i * 2 + 1]), [s1, d1] = sdOf(ring[j * 2], ring[j * 2 + 1]);
+    if (Math.min(d0, d1) < 15 || Math.abs(d1 - d0) > 1.0 || Math.abs(s1 - s0) < 1) continue;
+    edges.push([s0, d0, s1, d1]);
+    sIn = Math.min(sIn, Math.abs(s0), Math.abs(s1)); sOut = Math.max(sOut, Math.abs(s0), Math.abs(s1));
+    sg = Math.sign(s0 + s1);
+  }
+  if (!edges.length || sOut - sIn < 15) return null;
+  const dAt = (sv) => {
+    for (const [s0, d0, s1, d1] of edges) if ((sv - s0) * (sv - s1) <= 0) return d0 + ((sv - s0) / (s1 - s0)) * (d1 - d0);
+    return edges[0][1];
+  };
+  return { sIn, sOut, sg, dAt };
+}
+
+/** A glazed lunette on the Lawn face: half-round fanlight on the white base, brick arch. */
+function lunette(m, toXZ, sc, dAt, terrain) {
+  const dF = dAt(sc) + 0.03, [gx, gz] = toXZ(sc, dF), yc = terrain.heightAt(gx, gz) + 0.45, r = 0.98, segs = 14;
+  const nrm = (() => { const [ax, az] = toXZ(0, 1), [ox, oz] = toXZ(0, 0); return [ax - ox, 0, az - oz]; })();
+  const pt = (a, rr, lift = 0) => { const [x, z] = toXZ(sc + Math.cos(a) * rr, dF + lift); return [x, yc + Math.sin(a) * rr, z]; };
+  for (let i = 0; i < segs; i++) {
+    const a0 = (i / segs) * Math.PI, a1 = ((i + 1) / segs) * Math.PI;
+    dtri(m, pt(a1, r), pt(a0, r), pt(0, 0), nrm, glassCol, KIND.TRIM);
+    for (const [r0, r1, col, lift] of [[r, r + 0.12, white, 0.01], [r + 0.12, r + 0.42, archBrick, 0]]) {
+      dtri(m, pt(a1, r0, lift), pt(a0, r0, lift), pt(a0, r1, lift), nrm, col, KIND.TRIM);
+      dtri(m, pt(a1, r0, lift), pt(a0, r1, lift), pt(a1, r1, lift), nrm, col, KIND.TRIM);
+    }
+  }
+  // radiating muntins and the sill bar
+  for (let k = 1; k < 6; k++) {
+    const a = (k / 6) * Math.PI, w = 0.025;
+    const p0 = pt(a + w / 0.2, 0.2, 0.01), p1 = pt(a - w / 0.2, 0.2, 0.01), p2 = pt(a - w / r, r, 0.01), p3 = pt(a + w / r, r, 0.01);
+    dtri(m, p0, p1, p2, nrm, white, KIND.TRIM); dtri(m, p0, p2, p3, nrm, white, KIND.TRIM);
+  }
+  const [sx, sz] = toXZ(sc, dF);
+  box(m, sx, yc - 0.06, sz, ...(() => { const [ax, az] = toXZ(1, 0), [ox, oz] = toXZ(0, 0); return [ax - ox, az - oz]; })(), r * 2 + 0.3, 0.08, 0.1, white, KIND.TRIM);
+}
+
+/** Ring (x, z) -> ring (s, d) in the Lawn frame, and back. */
+function toSD(ring) {
+  const o = [];
+  for (let i = 0; i < ring.length; i += 2) {
+    const x = ring[i] - ROTUNDA.x, z = ring[i + 1] - ROTUNDA.z;
+    o.push(x * SD[0] + z * SD[1], x * AX[0] + z * AX[1]);
+  }
+  return o;
+}
+function fromSD(r) {
+  const o = [];
+  for (let i = 0; i < r.length; i += 2) o.push(ROTUNDA.x + SD[0] * r[i] + AX[0] * r[i + 1], ROTUNDA.z + SD[1] * r[i] + AX[1] * r[i + 1]);
+  return o;
+}
+/** Where the ring crosses the line (axis 0: s, 1: d) = v: the other coordinate, sorted. */
+function crossings(r, axis, v) {
+  const o = [], n = r.length / 2;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, a = r[i * 2 + axis], b = r[j * 2 + axis];
+    if ((a - v) * (b - v) < 0) { const t = (v - a) / (b - a); o.push(r[i * 2 + 1 - axis] + (r[j * 2 + 1 - axis] - r[i * 2 + 1 - axis]) * t); }
+  }
+  return o.sort((p, q) => p - q);
+}
+/** Sutherland-Hodgman clip of a ring (s, d) to the box s0..s1 x d0..d1 (infinite = open). */
+function clipBox(r, s0, s1, d0, d1) {
+  let poly = [];
+  for (let i = 0; i < r.length; i += 2) poly.push([r[i], r[i + 1]]);
+  for (const [ax, v, k] of [[0, s0, 1], [0, s1, -1], [1, d0, 1], [1, d1, -1]]) {
+    if (!Number.isFinite(v)) continue;
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const A = poly[i], B = poly[(i + 1) % poly.length];
+      const ia = (A[ax] - v) * k >= 0, ib = (B[ax] - v) * k >= 0;
+      if (ia) out.push(A);
+      if (ia !== ib) { const t = (v - A[ax]) / (B[ax] - A[ax]); out.push([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t]); }
+    }
+    poly = out.filter((p, i) => i === 0 || Math.hypot(p[0] - out[i - 1][0], p[1] - out[i - 1][1]) > 0.05);
+    if (poly.length < 3) return null;
+  }
+  // a non-convex ring clipped this way can keep zero-width spikes along the cut line
+  // (the clip walks out along it and back): drop collinear and back-tracking vertices
+  for (let changed = true; changed && poly.length > 3; ) {
+    changed = false;
+    for (let i = 0; i < poly.length; i++) {
+      const A = poly[(i + poly.length - 1) % poly.length], B = poly[i], C = poly[(i + 1) % poly.length];
+      const ux = B[0] - A[0], uz = B[1] - A[1], vx = C[0] - B[0], vz = C[1] - B[1];
+      if (Math.abs(ux * vz - uz * vx) < 0.02 * (Math.hypot(ux, uz) + Math.hypot(vx, vz))) { poly.splice(i, 1); changed = true; break; }
+    }
+  }
+  return Math.abs(ringArea(poly.flat())) > 1 ? poly.flat() : null;
+}
+const sdRect = (toXZ, s0, s1, d0, d1) => [...toXZ(s0, d0), ...toXZ(s1, d0), ...toXZ(s1, d1), ...toXZ(s0, d1)];
+
+/**
+ * `n` round arches in a row from A to B (Lawn-frame s, d points) under a ceiling at yC:
+ * brick piers at the ends and between, Flemish-bond spandrels on both faces, the soffit
+ * of each arch, and solid piers for collision. The faces are 0.36 m apart (a brick wall).
+ */
+function arcade(m, colliders, terrain, toXZ, A, B, n, yC) {
+  const L = Math.hypot(B[0] - A[0], B[1] - A[1]), us = (B[0] - A[0]) / L, ud = (B[1] - A[1]) / L;
+  const pier = 0.55, t = 0.18, segs = 10;
+  const along = (u, off, y) => { const [x, z] = toXZ(A[0] + us * u - ud * off, A[1] + ud * u + us * off); return [x, y, z]; };
+  const nrm = (off) => { const [ax, az] = toXZ(-ud * off, us * off), [ox, oz] = toXZ(0, 0); return [ax - ox, 0, az - oz]; };
+  const [mx, mz] = toXZ((A[0] + B[0]) / 2, (A[1] + B[1]) / 2), g = terrain.heightAt(mx, mz);
+  const bayL = L / n;
+  for (let k = 0; k <= n; k++) {
+    const u = Math.min(L - pier / 2, Math.max(pier / 2, k * bayL));
+    const [px, , pz] = along(u, 0, 0), gp = terrain.heightAt(px, pz) - 0.5;
+    const [ux, uz] = (() => { const [ax, az] = toXZ(us, ud), [ox, oz] = toXZ(0, 0); return [ax - ox, az - oz]; })();
+    box(m, px, gp, pz, ux, uz, pier, yC - gp, t * 2, brick, KIND.BRICK);
+    const [p0x, , p0z] = along(u - pier / 2, -t, 0), [p1x, , p1z] = along(u + pier / 2, -t, 0), [p2x, , p2z] = along(u + pier / 2, t, 0), [p3x, , p3z] = along(u - pier / 2, t, 0);
+    addCollider(colliders, [p0x, p0z, p1x, p1z, p2x, p2z, p3x, p3z], yC);
+  }
+  for (let k = 0; k < n; k++) {
+    const u0 = k * bayL + (k === 0 ? pier : pier / 2), u1 = (k + 1) * bayL - (k === n - 1 ? pier : pier / 2);
+    const r = (u1 - u0) / 2, uc = (u0 + u1) / 2, yS = Math.max(g + 1.6, yC - 0.25 - r);
+    for (const off of [-t, t]) {
+      const nn = nrm(Math.sign(off));
+      const arc = (a) => along(uc + Math.cos(a) * r, off, yS + Math.sin(a) * r);
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI, a1 = ((i + 1) / segs) * Math.PI;
+        const corner = Math.cos((a0 + a1) / 2) > 0 ? along(u1, off, yC) : along(u0, off, yC);
+        dtri(m, corner, arc(a1), arc(a0), nn, brick, KIND.PLAIN);
+      }
+      dtri(m, along(u0, off, yC), along(u1, off, yC), arc(Math.PI / 2), nn, brick, KIND.PLAIN);
+      // jambs between spring and floor are the piers; white keystone-less arch band
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI, a1 = ((i + 1) / segs) * Math.PI;
+        const q = (a, rr) => along(uc + Math.cos(a) * rr, off * 1.03, yS + Math.sin(a) * rr);
+        dtri(m, q(a0, r), q(a1, r), q(a1, r + 0.16), nn, white, KIND.TRIM);
+        dtri(m, q(a0, r), q(a1, r + 0.16), q(a0, r + 0.16), nn, white, KIND.TRIM);
+      }
+    }
+    // the arch soffit (intrados), facing down/in
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i / segs) * Math.PI, a1 = ((i + 1) / segs) * Math.PI, am = (a0 + a1) / 2;
+      const p = (a, off) => along(uc + Math.cos(a) * r, off, yS + Math.sin(a) * r);
+      const [cx0, , cz0] = along(uc, 0, 0), [qx, , qz] = along(uc + Math.cos(am), 0, 0);
+      const nn = [-(qx - cx0), -Math.sin(am), -(qz - cz0)];
+      dtri(m, p(a0, -t), p(a1, -t), p(a1, t), nn, brick, KIND.PLAIN);
+      dtri(m, p(a0, -t), p(a1, t), p(a0, t), nn, brick, KIND.PLAIN);
+    }
+    // the open bay between piers stays clear below the arch (ceiling collider covers above)
+  }
+}
+
+/** Chinese-Chippendale railing between side offsets s0..s1 at depth d, standing on y. */
+function chineseRail(m, P, s0, s1, d, y) {
+  const w = s1 - s0;
+  if (w < 0.3) return;
+  const [rx, rz] = P((s0 + s1) / 2, d);
+  box(m, rx, y + 0.86, rz, P.ux, P.uz, w, 0.07, 0.09, white, KIND.TRIM);
+  box(m, rx, y + 0.06, rz, P.ux, P.uz, w, 0.06, 0.08, white, KIND.TRIM);
+  const bays = Math.max(1, Math.round(w / 1.3)), bw = w / bays;
+  for (let q = 0; q <= bays; q++) { const [px, pz] = P(s0 + q * bw, d); box(m, px, y, pz, P.ux, P.uz, 0.09, 0.93, 0.09, white, KIND.TRIM); }
+  for (let q = 0; q < bays; q++) {
+    for (let dd = 0; dd < 6; dd++) {
+      const tq = (dd + 0.5) / 6;
+      const [px, pz] = P(s0 + q * bw + tq * bw, d);
+      box(m, px, y + 0.12 + Math.abs(tq - 0.5) * 2 * 0.62, pz, P.ux, P.uz, bw / 6 + 0.02, 0.045, 0.045, white, KIND.TRIM);
+      box(m, px, y + 0.76 - Math.abs(tq - 0.5) * 2 * 0.62, pz, P.ux, P.uz, bw / 6 + 0.02, 0.045, 0.045, white, KIND.TRIM);
+    }
+  }
 }
 
 // ------------------------------------------------------------------ porticos
@@ -684,22 +1064,112 @@ export function templeFront(bucket, terrain, colliders, poly, E, face, opts = {}
   const half = opts.within ? (L * (opts.widthFrac ?? 0.96)) / 2 : Math.min(L * (opts.widthFrac ?? 0.6), cols * 2.7) / 2;
   const D = opts.depth ?? 3.6;
   const g = Math.max(terrain.heightAt(...P(0, D)), terrain.heightAt(...P(-half, D)), terrain.heightAt(...P(half, D)));
-  const floor = g + 0.54;
-  const entH = Math.min(1.2, (E - floor) * 0.12);
-  const colTop = E - entH;
+  const type = opts.type ?? 'temple';
+  // Column order: only a Corinthian capital is modelled; Doric and Ionic use the plain
+  // Tuscan column, which is much closer to either than an acanthus bell.
+  const order = (x, z, y0, y1, r) => (opts.order === 'corinthian' || !opts.order ? corinthian(m, x, z, y0, y1, r, white) : column(m, x, z, y0, y1, r, white));
+
+  // ---- one-storey Lawn colonnade (or arcade) running across the front band ----
+  // Pavilions VI, VIII and IX have no temple portico: the Tuscan colonnade passes in front,
+  // a railed walkway on its roof. VII has a brick arcade there, with its portico above.
+  let floor = g + 0.54, Etop = E;
+  if (type === 'colonnade' || type === 'arcade') {
+    floor = g + 0.15;
+    const slabTop = g + (opts.colonnadeH ?? 3.3);
+    const front = D - 0.65; // the FM outline is the roof edge: slab and columns stay inside it
+    if (type === 'colonnade') {
+      const nc = Math.max(2, Math.round((half * 2) / 2.7) + 1);
+      for (let k = 0; k < nc; k++) {
+        const [x, z] = P(-half + 0.3 + (k * (half * 2 - 0.6)) / (nc - 1), front);
+        column(m, x, z, floor, slabTop - 0.5, 0.24, white);
+        addCollider(colliders, circleRing(x, z, 0.3, 8), slabTop - 0.5);
+      }
+    } else {
+      const arches = opts.arches ?? 5, pw = 0.9;
+      const span = (half * 2 - pw * (arches + 1)) / arches, r = span / 2;
+      const top = slabTop - 0.5, crown = top - 0.3, yc = crown - r; // round-headed openings
+      for (let k = 0; k <= arches; k++) {
+        const sx = -half + pw / 2 + k * (span + pw);
+        const [x, z] = P(sx, front);
+        box(m, x, floor, z, P.ux, P.uz, pw, top - floor, 0.8, brick, KIND.BRICK);
+        addCollider(colliders, rectRing(P, sx - pw / 2, sx + pw / 2, front - 0.4, front + 0.4), slabTop);
+        if (k === arches) continue;
+        const sc = sx + pw / 2 + r;
+        const [ax, az] = P(sc, front);
+        box(m, ax, crown, az, P.ux, P.uz, span, top - crown, 0.8, brick, KIND.BRICK);
+        // spandrels: brick between the arch and the square bay, on both faces, plus a white
+        // arch band; fanned from the two upper corners of the bay
+        const segs = 10;
+        for (const fd of [0.4, -0.4]) {
+          const n = [P.fx * Math.sign(fd), 0, P.fz * Math.sign(fd)];
+          const at = (ss, y) => { const q = P(ss, front + fd); return [q[0], y, q[1]]; };
+          const arc = (a, rr) => at(sc + Math.cos(a) * rr, yc + Math.sin(a) * rr);
+          for (let i = 0; i < segs; i++) {
+            const a0 = (i / segs) * Math.PI, a1 = ((i + 1) / segs) * Math.PI;
+            const corner = a0 < Math.PI / 2 ? at(sc + r, crown) : at(sc - r, crown);
+            const tri = fd > 0 ? [corner, arc(a1, r), arc(a0, r)] : [corner, arc(a0, r), arc(a1, r)];
+            ntri(m, ...tri, n, brick, KIND.BRICK);
+            const q = fd > 0 ? [arc(a0, r), arc(a1, r), arc(a1, r - 0.16), arc(a0, r - 0.16)] : [arc(a1, r), arc(a0, r), arc(a0, r - 0.16), arc(a1, r - 0.16)];
+            if (fd > 0) { ntri(m, q[0], q[3], q[2], [n[0], 0, n[2]], white, KIND.TRIM); ntri(m, q[0], q[2], q[1], [n[0], 0, n[2]], white, KIND.TRIM); }
+          }
+        }
+      }
+    }
+    // roof slab of the colonnade, with the Chinese railing along its front edge
+    const Ds = D - 0.3, [sx0, sz0] = P(0, Ds / 2);
+    box(m, sx0, slabTop - 0.5, sz0, P.ux, P.uz, half * 2 - 0.4, 0.5, Ds, white, KIND.TRIM);
+    underside(m, sx0, slabTop - 0.505, sz0, P.ux, P.uz, half * 2 - 0.4, Ds);
+    chineseRail(m, P, -half + 0.3, half - 0.3, Ds - 0.15, slabTop);
+    floor = slabTop; // anything above stands on the walkway
+  }
+  if (type === 'colonnade') {
+    // Pavilion VIII: two Corinthian columns in antis in a recessed upper loggia
+    if (opts.antis) for (const sg of [-1, 1]) {
+      const [x, z] = P(sg * opts.antis, 0.45);
+      corinthian(m, x, z, floor, E - 0.7, 0.3, white);
+    }
+    // Pavilion IX: the exedra, a half-round niche whose arch rises above the walkway
+    if (opts.exedra) {
+      const r = opts.exedra, [cx, cz] = P(0, 0.06), segs = 12;
+      const n = [P.fx, 0, P.fz];
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI, a1 = ((i + 1) / segs) * Math.PI;
+        const pt = (a, rr) => [cx + P.ux * Math.cos(a) * rr, floor + Math.sin(a) * rr, cz + P.uz * Math.cos(a) * rr];
+        ntri(m, pt(a0, r), pt(a1, r), pt(0, 0), n, glassCol, KIND.TRIM);
+        const b0 = pt(a0, r + 0.32), b1 = pt(a1, r + 0.32), c0 = pt(a0, r), c1 = pt(a1, r);
+        ntri(m, b0, b1, c1, n, white, KIND.TRIM);
+        ntri(m, b0, c1, c0, n, white, KIND.TRIM);
+      }
+      for (const sg of [-1, 1]) {
+        const [x, z] = P(sg * (r * 0.55), 0.35);
+        column(m, x, z, g + 0.15, floor - 0.5, 0.22, white); // the two Ionic columns in antis
+      }
+    }
+    // Pavilion VI: a pediment flush with the wall (no columns)
+    if (opts.pediment) pediment(m, P, E, half, 0.3, -0.6, Math.min(half * 0.42, 3.4), 1, { over: 0.35, roof: opts.roof });
+    return { fwd: best.fwd, back: fwd0, depth: D, half, mid: tm, face: [nx, nz] };
+  }
+
+  // ---- temple portico (full height, or above the arcade) ----
+  // colH: measured column height (HABS); peak: ground to pediment apex (HABS)
+  let entH = Math.min(1.2, (E - floor) * 0.12);
+  let colTop = E - entH;
+  if (opts.colH) { colTop = floor + opts.colH; entH = Math.min(1.2, opts.colH * 0.16); Etop = colTop + entH; }
   const cr = Math.min(0.42, (colTop - floor) / 18);
-  // floor + steps
-  const [fx, fz] = P(0, D / 2);
-  box(m, fx, g - 0.6, fz, P.ux, P.uz, half * 2 + 0.6, floor - g + 0.6, D, marble, KIND.TRIM);
-  addCollider(colliders, rectRing(P, -half - 0.3, half + 0.3, 0, D), floor);
-  stairs(m, colliders, terrain, P, half - 0.2, D, floor, { cheeks: false });
+  if (type === 'temple') {
+    // floor + steps
+    const [fx, fz] = P(0, D / 2);
+    box(m, fx, g - 0.6, fz, P.ux, P.uz, half * 2 + 0.6, floor - g + 0.6, D, marble, KIND.TRIM);
+    addCollider(colliders, rectRing(P, -half - 0.3, half + 0.3, 0, D), floor);
+    stairs(m, colliders, terrain, P, half - 0.2, D, floor, { cheeks: false });
+  }
   // columns
   const front = D - (opts.within ? 0.95 : 0.55); // within: capitals stay inside the footprint
   const xs = [];
   for (let k = 0; k < cols; k++) xs.push(-half + 0.55 + (k * (half * 2 - 1.1)) / (cols - 1));
   for (const sx of xs) {
     const [x, z] = P(sx, front);
-    corinthian(m, x, z, floor, colTop, cr, white);
+    order(x, z, floor, colTop, cr);
     addCollider(colliders, circleRing(x, z, cr + 0.05, 8), colTop);
   }
   // pilasters against the wall behind the outer columns
@@ -708,34 +1178,24 @@ export function templeFront(bucket, terrain, colliders, poly, E, face, opts = {}
     box(m, x, floor, z, P.ux, P.uz, cr * 2, colTop - floor, 0.24, white, KIND.TRIM);
   }
   // upper gallery with Chippendale railing (two-storey Lawn pavilions)
-  if (opts.twoStorey && colTop - floor > 6) {
+  if (type === 'temple' && opts.twoStorey && colTop - floor > 6) {
     const yb = floor + (colTop - floor) * 0.47;
     const [gx, gz] = P(0, D / 2 - 0.1);
     box(m, gx, yb - 0.3, gz, P.ux, P.uz, half * 2, 0.3, D - 0.4, white, KIND.TRIM);
-    for (let k = 0; k < xs.length - 1; k++) {
-      const s0 = xs[k] + cr, s1 = xs[k + 1] - cr, w = s1 - s0;
-      const [rx, rz] = P((s0 + s1) / 2, front);
-      box(m, rx, yb + 0.86, rz, P.ux, P.uz, w, 0.07, 0.09, white, KIND.TRIM);
-      box(m, rx, yb + 0.06, rz, P.ux, P.uz, w, 0.06, 0.08, white, KIND.TRIM);
-      const bays = Math.max(1, Math.round(w / 1.3)), bw = w / bays;
-      for (let q = 0; q < bays; q++) {
-        for (let dd = 0; dd < 6; dd++) {
-          const tq = (dd + 0.5) / 6;
-          const [px, pz] = P(s0 + q * bw + tq * bw, front);
-          box(m, px, yb + 0.12 + Math.abs(tq - 0.5) * 2 * 0.62, pz, P.ux, P.uz, bw / 6 + 0.02, 0.045, 0.045, white, KIND.TRIM);
-          box(m, px, yb + 0.76 - Math.abs(tq - 0.5) * 2 * 0.62, pz, P.ux, P.uz, bw / 6 + 0.02, 0.045, 0.045, white, KIND.TRIM);
-        }
-      }
-    }
+    for (let k = 0; k < xs.length - 1; k++) chineseRail(m, P, xs[k] + cr, xs[k + 1] - cr, front, yb);
   }
   // entablature + pediment
   const [ex, ez] = P(0, D / 2);
   box(m, ex, colTop, ez, P.ux, P.uz, half * 2, entH - 0.25, D, white, KIND.TRIM);
-  const [kx, kz] = P(0, (D + 0.3) / 2);
-  box(m, kx, E - 0.25, kz, P.ux, P.uz, half * 2 + 0.5, 0.25, D + 0.3, white, KIND.TRIM);
+  // within: the FM outline traces the roof edge, so the cornice and pediment overhang end
+  // at it (they used to sit above the eave, where the footprint check allows overhang)
+  const lip = opts.within ? -0.3 : 0.3, side = opts.within ? 0 : 0.25;
+  const [kx, kz] = P(0, (D + lip) / 2);
+  box(m, kx, Etop - 0.25, kz, P.ux, P.uz, half * 2 + side * 2, 0.25, D + lip, white, KIND.TRIM);
   underside(m, ex, colTop - 0.005, ez, P.ux, P.uz, half * 2, D);
-  underside(m, kx, E - 0.25, kz, P.ux, P.uz, half * 2 + 0.5, D + 0.3);
-  pediment(m, P, E, half + 0.25, D + 0.25, -0.4, Math.min(half * 0.42, 3.4), 1, { over: 0.35, roof: opts.roof });
+  underside(m, kx, Etop - 0.25, kz, P.ux, P.uz, half * 2 + side * 2, D + lip);
+  const rise = opts.peak ? Math.max(0.8, g + opts.peak - Etop) : Math.min(half * 0.42, 3.4);
+  pediment(m, P, Etop, half + side, D + lip - 0.05, -0.4, rise, 1, { over: opts.within ? 0.2 : 0.35, roof: opts.roof });
   return { fwd: best.fwd, back: fwd0, depth: D, half, mid: tm, face: [nx, nz] };
 }
 

@@ -32,7 +32,8 @@ async function get(url, as = 'json') {
 
 // Records in the Academical Village: the Rotunda, pavilions, hotels, ranges, Lawn, and the
 // HALS landscape survey. Anything else (Carr's Hill, Brooks Hall...) is another area.
-const IN_AREA = (t) => /university of virginia/i.test(t) && !/birdwood|carr's hill|monroe hill/i.test(t)
+// (The HALS landscape survey is titled "Jefferson's Academical Village", without "University of Virginia".)
+const IN_AREA = (t) => (/university of virginia/i.test(t) || /academical village/i.test(t)) && !/birdwood|carr's hill|monroe hill/i.test(t)
   && /pavilion|hotel|range|lawn|rotunda|academical|anatomical|serpentine|crackerbox|pavilions & hotels|historic core/i.test(t);
 
 const ids = new Set();
@@ -55,7 +56,7 @@ if (!ids.size) { console.error('search failed and no previous index: nothing to 
 const byId = new Map(prev.map((r) => [r.id, r]));
 const index = [];
 for (const id of [...ids].sort()) {
-  if (byId.get(id)?.title) { index.push(byId.get(id)); continue; } // already described
+  if (byId.get(id)?.title) { const r = byId.get(id); index.push({ ...r, inArea: IN_AREA(r.title) }); continue; } // already described
   await sleep(1500); // loc.gov rate limit
   const j = await get(`https://www.loc.gov/pictures/collection/hh/item/${id}/?fo=json`);
   if (!j?.item) { console.warn(`  ${id}: item not fetched`); continue; }

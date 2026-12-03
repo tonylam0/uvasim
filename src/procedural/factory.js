@@ -27,6 +27,26 @@ const ARCHETYPES = {
 };
 // South Lawn halls by McKim, Mead & White face the Rotunda with temple fronts
 const SOUTH_PORTICO = { 'Old Cabell Hall': { cols: 6, widthFrac: 0.42 }, 'Cocke Hall': { cols: 4, widthFrac: 0.6 }, 'Rouss Hall': { cols: 4, widthFrac: 0.6 } };
+// Lawn fronts of the ten pavilions, from the HABS records (uva-source-data/academical-village/
+// documents/habs/<id>/: data-page text where it gives figures, else the measured elevations).
+// Appearance only: position and outline stay the FM footprint. ft -> m: x 0.3048.
+//   temple    full-height portico with a gallery (I II III IV X; V has no HABS record here)
+//   colonnade no portico: the one-storey Tuscan colonnade passes in front (VI VIII IX)
+//   arcade    brick arcade at ground level, columns and pediment above it (VII)
+const COLONNADE_D = 3.4; // depth of the mapped Lawn colonnade roofs (OSM building=roof, median)
+const PAVILION_FRONT = {
+  I: { order: 'doric' }, // LoC va1554 sheet 4, east elevation: four Doric columns, full height
+  II: { order: 'ionic', depth: 2.95 }, // LoC va1201 data pages: four Ionic columns; balcony 9'8" deep
+  III: { order: 'corinthian', depth: 3.12, colH: 6.76, peak: 9.98 }, // LoC va1382 data pages: portico 10'-3", columns 22'-2", ground to peak 32'-9"
+  IV: { order: 'doric' }, // LoC va1303 sheet 5, west elevation: four Doric columns, full height
+  VI: { type: 'colonnade', depth: COLONNADE_D, pediment: true }, // LoC va1601 sheet 6: colonnade in front, flush pediment with lunette
+  VII: { type: 'arcade', depth: COLONNADE_D, arches: 5, order: 'doric' }, // LoC va1081 sheet 5: five-arch arcade, columns + pediment above
+  VIII: { type: 'colonnade', depth: COLONNADE_D, antis: 1.9 }, // LoC va1467 sheet 5: hipped roof, two Corinthian columns in antis upstairs
+  IX: { type: 'colonnade', depth: COLONNADE_D, exedra: 2.0 }, // LoC va1080 data pages: "exedra, with two Ionic columns set in antis"
+  X: { order: 'doric', colH: 7.09 }, // LoC va1085 data pages: four columns 23'-3" high, two-storey projecting portico
+};
+const pavilionNo = (name) => /Pavilion\s+([IVX]+)\b/.exec(name)?.[1];
+
 const ROOF_COL = { slate: STYLE.slate, metal: STYLE.metalRoof, green: STYLE.greenRoof, glass: STYLE.glass };
 
 const signed = (p) => ringArea(p);
@@ -117,7 +137,7 @@ export function buildFromInventory(area, terrain, bucket, colliders) {
     if ((pav || south) && rings.length === 1) {
       const side = (cx - ROTUNDA.x) * LAWN_SIDE[0] + (cz - ROTUNDA.z) * LAWN_SIDE[1];
       const face = south ? [-LAWN_AXIS[0], -LAWN_AXIS[1]] : [-Math.sign(side) * LAWN_SIDE[0], -Math.sign(side) * LAWN_SIDE[1]];
-      const res = templeFront(bucket, terrain, colliders, outer, E, face, { name: rec.name, within: true, ...(south || arch.portico) });
+      const res = templeFront(bucket, terrain, colliders, outer, E, face, { name: rec.name, within: true, ...(south || { ...arch.portico, ...(pav ? PAVILION_FRONT[pavilionNo(rec.name)] : null) }) });
       if (res) {
         const cut = clipHalf(outer, face[0], face[1], res.back);
         // only the portico's width is open; keep the rest of the band as wall

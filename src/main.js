@@ -72,8 +72,9 @@ try {
 setStatus('Raising buildings…');
 await new Promise((r) => setTimeout(r, 0)); // let the status paint
 const groundMap = buildGroundMap(data, terrain, renderer);
+// the world first: landmarks may level small pads (stair feet) before the mesh is built
+const world = buildWorld(data, scene, terrain, area, groundMap);
 const terrainChunks = terrain.build(scene, groundMap);
-const world = buildWorld(data, scene, terrain, area);
 const gis = area ? new GisDebug(scene, terrain, area, world.factory) : null;
 if (gis && params.has('gis')) gis.toggle(true);
 const grass = buildGrass(scene, terrain, groundMap);
@@ -372,4 +373,3 @@ renderer.setAnimationLoop(() => {
 
 if (params.has('debug')) $('fps').classList.add('show');
 console.info(`[uvasim] ${data.buildings.length} buildings, ${world.treeCount} trees, ${world.drawables} building/tree groups, ${terrainChunks} terrain chunks, terrain ${terrain.cols}x${terrain.rows}`);
-

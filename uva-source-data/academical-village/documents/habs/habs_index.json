@@ -1,65 +1,574 @@
 [
  {
-  "id": "va0051"
+  "id": "va0051",
+  "title": "University of Virginia, Pavilions & Hotels, University Avenue & Rugby Road, Charlottesville, Charlottesville (Independent City), VA",
+  "survey": "HABS VA,2-CHAR,1B-",
+  "brief": "Photo(s): 4, Measured Drawing(s): 1",
+  "sheets": 1,
+  "photos": 4,
+  "pdf": "https://cdn.loc.gov/master/pnp/habshaer/va/va0000/va0051/data/va0051data.pdf",
+  "notes": [
+   "In 1817 Thomas Jefferson surveyed, with his own instruments, the plot of land on which he intended to build the University of Virginia.  The plot was sited along the ridge of a low hill running in a generally north-south direction, with the slope of the summit falling slightly to the south.  At its highest point he located the Rotunda, the centerpiece of the university.  To the south of the Rotunda he projected two parallel rows of buildings.  The two wings were separated by an open lawn, and both extensions were unified to the Rotunda by a colonnade running for their entire length.  Around this rectangle, about 200 feet wide and about 600 feet long, Jefferson planned his \"Academic Village.\"  The sloping crest of the hill was graded into a series of level plots, with each of the flat greens divided by a shallow terrace, the first with a fall of 35 inches and the second with a fall of 46 inches.  The arms of the quadrangle - east lawn and west lawn - contained 10 manor houses and 54 student rooms.  The mansions, called \"The Pavilions,\" served as lecture halls on the first floor and as residential quarters for the professors on the second floor.  The student rooms, 13'-9\" in depth and 13' in width, are presently used for single occupancy.  Double occupancy was the original custom, except for the smaller rooms south of Pavilion VII.  These quarters, only 10'-8\" in width, have been referred to, since the founding of the school, as \"Bachelors' Row.\"  All the rooms, except No. 50, have wood-burning fireplaces.  In planning for the 10 Pavilions, Jefferson wrote that they should, \"...exhibit models in architecture of the purest forms of antiquity, furnishing to the student examples of the precepts he will be taught in that art.\"  The Pavilions, built as he conceived them, have been compared to a chess set carved by a master hand, each piece reflecting a single imagination but each piece stating an independent theme.  For his working dimensions he turned to the various architectural copybooks he had imported from Europe and England many years before.",
+   "HABS VA-193-B",
+   "1817-1826 Initial Construction",
+   "70000865"
+  ],
+  "dates": "Documentation compiled after 1933",
+  "inArea": true,
+  "sheetUrls": [
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va0000/va0051/sheet/00001r.jpg"
+  ]
  },
  {
-  "id": "va0052"
+  "id": "va0052",
+  "title": "University of Virginia, Rotunda, University Avenue & Rugby Road, Charlottesville, Charlottesville (Independent City), VA",
+  "survey": "HABS VA,2-CHAR,1A-",
+  "brief": "Photo(s): 3, Measured Drawing(s): 1",
+  "sheets": 1,
+  "photos": 3,
+  "pdf": "https://cdn.loc.gov/master/pnp/habshaer/va/va0000/va0052/data/va0052data.pdf",
+  "notes": [
+   "Thomas Jefferson (1743-1826) intended the Rotunda at the University of Virginia to be the focal point of the school and its dominant building, standing at the northern end of a lawn enclosed on three sides.  To represent the classical ideal of balance and symmetry in this structure, he turned to the buildings of ancient Rome, and selected the Pantheon as the most enduring monument to that legacy.  The original Pantheon, expressing the image of a globe held within a drum, was built by the Roman General Marcus Agrippa during the reign of Caesar Augustus (27 B.C. - A.D. 14).  It was enlarged to its present form during the reign of Hadrian (A.D. 117-138), but Agrippa's name was retained over the portico.  IN 1817, from the outset of the planning stage, Jefferson thought of the Rotunda as a half-size scale model of the Roman prototype, and he derived his working dimensions from the writings of Andrea Palladio (1508-1580).  His Four Books of Architecture was published in 1570, and this folio of engravings, by an influential architect of the Italian Renaissance, had served Jefferson as an aesthetic guidebook from the time of his youth.  His own copy was the London Edition of 1742, and the name Palladio appears frequently on drawings for the rotunda, written in Jefferson's hand.  For the Rotunda, however, Jefferson did not conceive of interior architectural space in the same aspect as the Romans, who saw the Pantheon as a vast unobstructed vault.  In his general plan view for the first floor, he envisioned, as a concept in plane geometry, three identical circles intersecting along a centerline, the middle circle containing elliptical, or lens shaped figures.  The concept, then extended into solid geometry, produced three equal cylinders conjoined together.  To a visitor entering the Rotunda, this interpretation of advancing and receding arcs tends to create an impression of interior flow and movement that is unmatched by any public building in America.  The same radius reappears in the curvature of the rear wall of the hallway, and is repeated in the oval staircases arching above the main entrance.  The entrance of the building was considered to be its south front.  The north face was treated as a secondary access and no portico was provided in the initial plan view.  It was realized that the Pantheon possessed only one door, and the present north porch of the University Rotunda was not added until the turn of the 20th century.",
+   "HABS VA-193-A",
+   "1817-1826 Initial Construction",
+   "70000865"
+  ],
+  "dates": "Documentation compiled after 1933",
+  "inArea": true,
+  "sheetUrls": [
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va0000/va0052/sheet/00001r.jpg"
+  ]
  },
  {
-  "id": "va0054"
+  "id": "va0054",
+  "title": "University of Virginia, Serpentine Wall, University Avenue & Rugby Road, Charlottesville, Charlottesville (Independent City), VA",
+  "survey": "HABS VA,2-CHAR,1H-",
+  "brief": "Photo(s): 4",
+  "sheets": 0,
+  "photos": 4,
+  "pdf": "https://cdn.loc.gov/master/pnp/habshaer/va/va0000/va0054/data/va0054data.pdf",
+  "notes": [
+   "HABS VA-193-D",
+   "70000865"
+  ],
+  "dates": "Documentation compiled after 1933",
+  "inArea": true,
+  "sheetUrls": []
  },
  {
-  "id": "va1080"
+  "id": "va1080",
+  "title": "University of Virginia, Pavilion IX, West Lawn, University of Virginia, Charlottesville, Charlottesville (Independent City), VA",
+  "survey": "HABS VA,2-CHAR,1-G-",
+  "brief": "Measured Drawing(s): 17, Data Page(s): 14",
+  "sheets": 17,
+  "photos": 0,
+  "pdf": "https://cdn.loc.gov/master/pnp/habshaer/va/va1000/va1080/data/va1080data.pdf",
+  "notes": [
+   "Pavilion IX is part of one of the nation's most important architectural collections.  The University of Virginia, chartered in 1819, was founded by Thomas Jefferson.  Located on the southwest section of the lawn, Pavilion IX is one of ten pavilions designed by Jefferson that comprise the original portion of the University.  The Palladian layout of the lawn is composed of 10 pavilions and 54 student rooms.  Designed as \"models of good taste and architecture,' the pavilions are, for the most part, based on specific models from classical architecture.  Pavilion IX is unique, demonstrating a break from the traditional, and introduction the French Neo-classic style, popular in the early eighteenth century.",
+   "FN-262",
+   "FN-356",
+   "HABS VA-193-G",
+   "18t1 ",
+   "70000865"
+  ],
+  "dates": "Documentation compiled after 1933",
+  "inArea": true,
+  "sheetUrls": [
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1080/sheet/00001r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1080/sheet/00002r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1080/sheet/00003r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1080/sheet/00004r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1080/sheet/00005r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1080/sheet/00006r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1080/sheet/00007r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1080/sheet/00008r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1080/sheet/00009r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1080/sheet/00010r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1080/sheet/00011r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1080/sheet/00012r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1080/sheet/00013r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1080/sheet/00014r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1080/sheet/00015r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1080/sheet/00016r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1080/sheet/00017r.jpg"
+  ]
  },
  {
-  "id": "va1081"
+  "id": "va1081",
+  "title": "University of Virginia, Pavilion VII, West Lawn, University of Virginia Campus, Charlottesville, Charlottesville (Independent City), VA",
+  "survey": "HABS VA,2-CHAR,1F-",
+  "brief": "Measured Drawing(s): 5, Data Page(s): 6",
+  "sheets": 5,
+  "photos": 0,
+  "pdf": "https://cdn.loc.gov/master/pnp/habshaer/va/va1000/va1081/data/va1081data.pdf",
+  "notes": [
+   "Pavilion VII, one of ten Pavillions on \"The Lawn\" at the University of Virginia, was designed by Thomas Jefferson. This building is of further importance since is contains the cornerstone of the University, which was laid on October 6, 1817. In the subsequent years there have been two major additions to Pavilion VII. Construction of the first addition commenced in 1857, nearly doubling the size of the original structure. In 1913 the second addition was begun, transforming the then rectangular plan into the current \"T\" shaped plan.",
+   "FN-263",
+   "HABS VA-193-F",
+   "1817 Initial Construction",
+   "1857 Subsequent Work",
+   "1913 Subsequent Work",
+   "70000865"
+  ],
+  "dates": "Documentation compiled after 1933",
+  "inArea": true,
+  "sheetUrls": [
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1081/sheet/00001r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1081/sheet/00002r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1081/sheet/00003r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1081/sheet/00004r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1081/sheet/00005r.jpg"
+  ]
  },
  {
-  "id": "va1085"
+  "id": "va1085",
+  "title": "University of Virginia, Pavilion X, East Lawn, University of Virginia, Charlottesville, Charlottesville (Independent City), VA",
+  "survey": "HABS VA,2-CHAR,1M-",
+  "brief": "Measured Drawing(s): 8, Data Page(s): 16",
+  "sheets": 8,
+  "photos": 0,
+  "pdf": "https://cdn.loc.gov/master/pnp/habshaer/va/va1000/va1085/data/va1085data.pdf",
+  "notes": [
+   "1983 Charles E. Peterson Prize, Third Place",
+   "Thomas Jefferson designed Pavilion X as part of one of his most remarkable achievements: the creation of a university based on his concept of an academical village.  The building is characteristic of Jefferson's brand of Roman classicism which is demonstrated in all his architectural designs and which strongly influenced subsequent southern architecture. / Pavilion X is one of the largest Pavilions on the lawn and was one of the last to be completed.  It is distinguished by its large projecting portico, hanging balcony and detailed cornice.  Jefferson modeled the Doric Order of Pavilion X after the Theater of Marcellus in Rome.  The literary source is thought to have been the Parrellele de l'Architecture Antique Avec la Moderne, 1650, by Roland Freart de Chambray.  A parapet, which was later removed, was probably modeled after Andrea Palladio's illustration of the Temple of Nerva Trajan.  In 1840 on the steps of Pavilion X, Professor John A.G. Davis was shot and killed by a masked student during a college prank.  This violent act initiated a new mood of seriousness at the university and indirectly influenced the adoption of the honor system in 1842.  Henry St. George Tucker, the next resident of Pavilion X, instituted the code.",
+   "FN-264",
+   "HABS VA-193-E",
+   "1822 Initial Construction",
+   "1836 Subsequent Work",
+   "1878 Subsequent Work",
+   "70000865"
+  ],
+  "dates": "Documentation compiled after 1933",
+  "inArea": true,
+  "sheetUrls": [
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1085/sheet/00001r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1085/sheet/00002r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1085/sheet/00003r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1085/sheet/00004r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1085/sheet/00005r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1085/sheet/00006r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1085/sheet/00007r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1000/va1085/sheet/00008r.jpg"
+  ]
  },
  {
-  "id": "va1201"
+  "id": "va1201",
+  "title": "University of Virginia, Pavilion II, East Lawn, University of Virginia, Charlottesville, Charlottesville (Independent City), VA",
+  "survey": "HABS VA,2-CHAR,1I-",
+  "brief": "Measured Drawing(s): 6, Data Page(s): 31",
+  "sheets": 6,
+  "photos": 0,
+  "pdf": "https://cdn.loc.gov/master/pnp/habshaer/va/va1200/va1201/data/va1201data.pdf",
+  "notes": [
+   "Pavilion II is one of the ten pavilions which face the Lawn, the original central grounds of the University of Virginia, founded by Thomas Jefferson in 1819.  Along with the four other pavilions which stand on the East Lawn, Pavilion II was designed by Jefferson in the course of fifteen days in 1819, when he was seventy-six years of age.  The structure was substantially completed by 1821.  Pavilion II is notable for its undisputed authorship, its adaptation of the dimensions and details of an ancient Roman temple, its architectural innovations, its finely carved exterior and interior entablatures, its list of distinguished residents, and its situation as part of one of the finest architectural ensembles in America.",
+   "FN-260",
+   "HABS VA-193-H",
+   "70000865"
+  ],
+  "dates": "Documentation compiled after 1933",
+  "inArea": true,
+  "sheetUrls": [
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1200/va1201/sheet/00001r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1200/va1201/sheet/00002r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1200/va1201/sheet/00003r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1200/va1201/sheet/00004r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1200/va1201/sheet/00005r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1200/va1201/sheet/00006r.jpg"
+  ]
  },
  {
-  "id": "va1246"
+  "id": "va1246",
+  "title": "University of Virginia, The Crackerbox, East Range Drive, Charlottesville, Independent City, VA",
+  "survey": "HABS VA,2-CHAR,1U-",
+  "brief": "Measured Drawing(s): 3, Data Page(s): 7",
+  "sheets": 3,
+  "photos": 0,
+  "pdf": "https://cdn.loc.gov/master/pnp/habshaer/va/va1200/va1246/data/va1246data.pdf",
+  "notes": [
+   "The Crackerbox is the smallest dormitory on the University of Virginia campus.  Part of the historic Lawn and Ranges, it adds an odd note of asymmetry to Jefferson's carefully conceived plan.  Thought to have originally been used as a kitchen, the  Crackerbox boasts two fireplaces.  The first floor fireplace is the largest one at the University.  In 1960 the Crackerbox was totally renovated to meet the needs of its present use.  It now houses four students.",
+   "FN-266",
+   "HABS VA-193-I",
+   "70000865"
+  ],
+  "dates": "Documentation compiled after 1933",
+  "inArea": true,
+  "sheetUrls": [
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1200/va1246/sheet/00001r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1200/va1246/sheet/00002r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1200/va1246/sheet/00003r.jpg"
+  ]
  },
  {
-  "id": "va1247"
+  "id": "va1247",
+  "title": "1213 West Main Street (House), Charlottesville, Independent City, VA",
+  "survey": "HABS VA,2-CHAR,10-",
+  "brief": "Measured Drawing(s): 5",
+  "sheets": 5,
+  "photos": 0,
+  "pdf": "https://cdn.loc.gov/master/pnp/habshaer/va/va1200/va1247/data/va1247data.pdf",
+  "notes": [
+   "1213 W. Main Street, probably built between 1832-1825, has early associations with James Dinsmore, a master craftsman employed by Thomas Jefferson on the construction of the University of Virginia.  One of the finest Federal-style townhouses in Charlottesville, its carefully detailed interior is largely intact.",
+   "FN-247",
+   "HABS VA-1205",
+   "1825 Initial Construction"
+  ],
+  "dates": "Documentation compiled after 1933",
+  "inArea": false,
+  "sheetUrls": [
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1200/va1247/sheet/00001r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1200/va1247/sheet/00002r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1200/va1247/sheet/00003r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1200/va1247/sheet/00004r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1200/va1247/sheet/00005r.jpg"
+  ]
  },
  {
-  "id": "va1301"
+  "id": "va1301",
+  "title": "University of Virginia, Hotel C, West Range, University of Virginia, Charlottesville, Independent City, VA",
+  "survey": "HABS VA,2-CHAR,1P-",
+  "brief": "Measured Drawing(s): 8",
+  "sheets": 8,
+  "photos": 0,
+  "pdf": "https://cdn.loc.gov/master/pnp/habshaer/va/va1300/va1301/data/va1301data.pdf",
+  "notes": [
+   "Hotel C, located on the West Range of the University of Virginia was completed and ready for use as a boarding house by October, 1822.  It now serves as the meeting hall for the Jefferson Society.  The architectural design of Hotel C reflects a style of Roman Classicism which is characteristic of Thomas Jefferson's work.  This technique is evident in Jefferson's architectural designs and has had a great influence on subsequent southern architecture.",
+   "FN-265",
+   "HABS VA-193-J",
+   "70000865"
+  ],
+  "dates": "Documentation compiled after 1933",
+  "inArea": true,
+  "sheetUrls": [
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1301/sheet/00001r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1301/sheet/00002r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1301/sheet/00003r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1301/sheet/00004r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1301/sheet/00005r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1301/sheet/00006r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1301/sheet/00007r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1301/sheet/00008r.jpg"
+  ]
  },
  {
-  "id": "va1303"
+  "id": "va1303",
+  "title": "University of Virginia, Pavilion IV, East Lawn, University of Virginia campus, Charlottesville, Charlottesville (Independent City), VA",
+  "survey": "HABS VA,2-CHAR,1J-",
+  "brief": "Measured Drawing(s): 10",
+  "sheets": 10,
+  "photos": 0,
+  "pdf": "https://cdn.loc.gov/master/pnp/habshaer/va/va1300/va1303/data/va1303data.pdf",
+  "notes": [
+   "1984 Charles E. Peterson Prize, First Place",
+   "Designed as a combination faculty residence and lecture hall by Thomas Jefferson in June, 1819, Pavilion IV is one of the ten pavilions on the University of Virginia's Lawn. For inspiration Jefferson drew upon Roland Freart de Chambray's Parallele, depicting the Doric Order of the Temple of Albano, south of Rome. Like Pavilions I, II, and V, this pavilion is one of Jefferson's pure temple-form designs.  From 1825 to 1904, the Pavilion was a residence, its first tenant having been George Blaettermann, professor of modern languages. From 1904 to 1948 the Pavilion served as the office of the University's president.  Since 1948 it has, once again, been a faculty residence.",
+   "FN-261",
+   "HABS VA-193-K",
+   "1819 Initial Construction",
+   "70000865"
+  ],
+  "dates": "Documentation compiled after 1933",
+  "inArea": true,
+  "sheetUrls": [
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1303/sheet/00001r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1303/sheet/00002r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1303/sheet/00003r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1303/sheet/00004r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1303/sheet/00005r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1303/sheet/00006r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1303/sheet/00007r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1303/sheet/00008r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1303/sheet/00009r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1303/sheet/00010r.jpg"
+  ]
  },
  {
-  "id": "va1382"
+  "id": "va1382",
+  "title": "University of Virginia, Pavilion III, West Lawn, University of Virginia Campus, Charlottesville, Charlottesville (Independent City), VA",
+  "survey": "HABS VA,2-CHAR,1D-",
+  "brief": "Measured Drawing(s): 10, Data Page(s): 45",
+  "sheets": 10,
+  "photos": 0,
+  "pdf": "https://cdn.loc.gov/master/pnp/habshaer/va/va1300/va1382/data/va1382data.pdf",
+  "notes": [
+   "1986 Charles E. Peterson Prize, Honorable Mention",
+   "Based on plans drawn by Thomas Jefferson in 1817 and inspired by the Temple of Antoninus and Faustina, Rome, as illustrated in Book Four of Palldio, Pavilion III, known as the Corinthian Pavilion, was the second of ten original buildings of the University of Virginia.  Construction was supervised by the Irish carpenter-builder, James Dinsmore.  Decorative elements include Carrara marble Corinthian capitals, and interior ornamentation by sculptor, William Coffee.  Unlike most other University of Virginia pavilions, III has not suffered major exterior structural additions or alterations, and is essentially as built by Jefferson.",
+   "FN-329",
+   "HABS VA-193-C",
+   "1825 Initial Construction",
+   "70000865"
+  ],
+  "dates": "Documentation compiled after 1933",
+  "inArea": true,
+  "sheetUrls": [
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1382/sheet/00001r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1382/sheet/00002r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1382/sheet/00003r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1382/sheet/00004r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1382/sheet/00005r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1382/sheet/00006r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1382/sheet/00007r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1382/sheet/00008r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1382/sheet/00009r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1300/va1382/sheet/00010r.jpg"
+  ]
  },
  {
-  "id": "va1467"
+  "id": "va1467",
+  "title": "University of Virginia, Pavilion VIII, East Lawn, Charlottesville, Charlottesville (Independent City), VA",
+  "survey": "HABS VA,2-CHAR,1L-",
+  "brief": "Measured Drawing(s): 9, Data Page(s): 14",
+  "sheets": 9,
+  "photos": 0,
+  "pdf": "https://cdn.loc.gov/master/pnp/habshaer/va/va1400/va1467/data/va1467data.pdf",
+  "notes": [
+   "1987 Charles E. Peterson Prize, Honorable Mention",
+   "Pavilion VIII is one of the ten pavilions, along with the Rotunda, which make up Thomas Jefferson's Academical Village.  Each of the pavilions is different and was intended to serve as architectural models of good taste to the gentlemen attending \"The University.\"  The classical orders of the pavilion's were derived from Andrea Palladio's Four books of Architecture and Freart de Chambray's Parallele de l'Architecture.  Jefferson designed all five of the pavilions on the east lawn in fifteen days in mid-June 1819.  The corinthian order of Pavilion VIII was adapted from Diocletion's Baths as illustrated by Chambray.  This adaptation of classical models to American architecture and education reveal Jefferson's thoughts on the importance of education to maintaining freedom in our self governing republic.",
+   "FN-346",
+   "HABS VA-193-L",
+   "1822 Initial Construction",
+   "70000865"
+  ],
+  "dates": "Documentation compiled after 1933",
+  "inArea": true,
+  "sheetUrls": [
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1400/va1467/sheet/00001r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1400/va1467/sheet/00002r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1400/va1467/sheet/00003r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1400/va1467/sheet/00004r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1400/va1467/sheet/00005r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1400/va1467/sheet/00006r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1400/va1467/sheet/00007r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1400/va1467/sheet/00008r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1400/va1467/sheet/00009r.jpg"
+  ]
  },
  {
-  "id": "va1468"
+  "id": "va1468",
+  "title": "University of Virginia, Hotel E, West Range, Charlottesville, Charlottesville (Independent City), VA",
+  "survey": "HABS VA,2-CHAR,1Q-",
+  "brief": "Measured Drawing(s): 8, Data Page(s): 11",
+  "sheets": 8,
+  "photos": 0,
+  "pdf": "https://cdn.loc.gov/master/pnp/habshaer/va/va1400/va1468/data/va1468data.pdf",
+  "notes": [
+   "1987 Charles E. Peterson Prize, Honorable Mention",
+   "Hotel E, located at the southwest corner of Thomas Jefferson's \"academical village,\" the University of Virginia, was completed and ready for use by 1822.  The design is characteristic of Jefferson's interpretation of Roman classicism which subsequently had a profound influence on southern architecture.",
+   "FN-351",
+   "HABS VA-193-M",
+   "1822 Initial Construction",
+   "70000865"
+  ],
+  "dates": "Documentation compiled after 1933",
+  "inArea": true,
+  "sheetUrls": [
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1400/va1468/sheet/00001r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1400/va1468/sheet/00002r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1400/va1468/sheet/00003r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1400/va1468/sheet/00004r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1400/va1468/sheet/00005r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1400/va1468/sheet/00006r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1400/va1468/sheet/00007r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1400/va1468/sheet/00008r.jpg"
+  ]
  },
  {
-  "id": "va1520"
+  "id": "va1520",
+  "title": "University of Virginia, Hotel A, West Range, Charlottesville, Charlottesville (Independent City), VA",
+  "survey": "HABS VA,2-CHAR,1-N-",
+  "brief": "Measured Drawing(s): 10",
+  "sheets": 10,
+  "photos": 0,
+  "pdf": "https://cdn.loc.gov/master/pnp/habshaer/va/va1500/va1520/data/va1520data.pdf",
+  "notes": [
+   "1988 Charles E. Peterson Prize, Honorable Mention",
+   "Hotel A, located on the West Range of Mr. Jefferson's academical village, the University of Virginia, like the other five hotels, was used for dieting the students.  The simple one story arcaded structure displays Jefferson's acceptance of early nineteenth century Roman classicism.  It was used for its original purpose until the turn of the century, when the physiology department moved into it.  With the opening of the medical school, the facilities were no longer needed and it became the home of the Virginia Quarterly Review, which it remains today.",
+   "FN-357",
+   "HABS VA-193-N",
+   "18t1 ",
+   "70000865"
+  ],
+  "dates": "Documentation compiled after 1933",
+  "inArea": true,
+  "sheetUrls": [
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1500/va1520/sheet/00001r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1500/va1520/sheet/00002r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1500/va1520/sheet/00003r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1500/va1520/sheet/00004r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1500/va1520/sheet/00005r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1500/va1520/sheet/00006r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1500/va1520/sheet/00007r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1500/va1520/sheet/00008r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1500/va1520/sheet/00009r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1500/va1520/sheet/00010r.jpg"
+  ]
  },
  {
-  "id": "va1554"
+  "id": "va1554",
+  "title": "University of Virginia, Pavilion I, West Lawn, Charlottesville, Charlottesville (Independent City), VA",
+  "survey": "HABS VA,2-CHAR,1-C-",
+  "brief": "Measured Drawing(s): 12",
+  "sheets": 12,
+  "photos": 0,
+  "pdf": "https://cdn.loc.gov/master/pnp/habshaer/va/va1500/va1554/data/va1554data.pdf",
+  "notes": [
+   "1989 Charles E. Peterson Prize, Third Place",
+   "Pavilion I was designed by Thomas Jefferson as part of his plan for the University of Virginia which has been recognized as one of the world's finest examples of architecture and planning.  In constructing Pavilion I, Jefferson expressed his desire that the University have \"correct models on architecture, capitalize on new technology, and reflect his theories of education.  Chambray's Doric Order from the Baths of Diocletion, was the architectural model chosen by Jefferson for Pavilion I.",
+   "FN-364",
+   "HABS VA-193-P",
+   "1822 Initial Construction",
+   "1832 Subsequent Work",
+   "ca. 1850 Subsequent Work",
+   "70000865"
+  ],
+  "dates": "Documentation compiled after 1933",
+  "inArea": true,
+  "sheetUrls": [
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1500/va1554/sheet/00001r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1500/va1554/sheet/00002r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1500/va1554/sheet/00003r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1500/va1554/sheet/00004r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1500/va1554/sheet/00005r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1500/va1554/sheet/00006r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1500/va1554/sheet/00007r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1500/va1554/sheet/00008r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1500/va1554/sheet/00009r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1500/va1554/sheet/00010r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1500/va1554/sheet/00011r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1500/va1554/sheet/00012r.jpg"
+  ]
  },
  {
-  "id": "va1601"
+  "id": "va1601",
+  "title": "University of Virginia, Pavilion VI, East Lawn, Charlottesville, Charlottesville (Independent City), VA",
+  "survey": "HABS VA,2-CHAR,1-O-",
+  "brief": "Measured Drawing(s): 12",
+  "sheets": 12,
+  "photos": 0,
+  "pdf": "https://cdn.loc.gov/master/pnp/habshaer/va/va1600/va1601/data/va1601data.pdf",
+  "notes": [
+   "1990 Charles E. Peterson Prize, Honorable Mention",
+   "Designed by Thomas Jefferson and constructed between 1819 and 1822, Pavilion VI is one of ten pavilions located in the academical village of the University of Virginia.  By referencing Classical architectural models for each of the pavilions, Jefferson envisioned the buildings to be teaching tools that would cultivate and improve the individual mind and create a community of scholars.  Freart de Chambray's interpretation of the Ionic Order at the Theater of Marcellus in Rome was the model selected by Jefferson for the entablature and pediment of Pavilion VI.",
+   "FN-363",
+   "HABS VA-193-O",
+   "ca. 1822 Initial Construction",
+   "1831 Subsequent Work",
+   "1860 Subsequent Work",
+   "ca. 1950 Subsequent Work",
+   "70000865"
+  ],
+  "dates": "Documentation compiled after 1933",
+  "inArea": true,
+  "sheetUrls": [
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1600/va1601/sheet/00001r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1600/va1601/sheet/00002r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1600/va1601/sheet/00003r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1600/va1601/sheet/00004r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1600/va1601/sheet/00005r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1600/va1601/sheet/00006r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1600/va1601/sheet/00007r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1600/va1601/sheet/00008r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1600/va1601/sheet/00009r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1600/va1601/sheet/00010r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1600/va1601/sheet/00011r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1600/va1601/sheet/00012r.jpg"
+  ]
  },
  {
-  "id": "va1941"
+  "id": "va1941",
+  "title": "Rockfield Grocery, Off of Route 250, Charlottesville, Independent City, VA",
+  "survey": "HABS VA-1381",
+  "brief": "Measured Drawing(s): 2, Data Page(s): 9",
+  "sheets": 2,
+  "photos": 0,
+  "pdf": "https://cdn.loc.gov/master/pnp/habshaer/va/va1900/va1941/data/va1941data.pdf",
+  "notes": [
+   "This documentation was completed for a class at the University of Virginia & subsequently donated to the HABS collection.",
+   "The store was constructed in 1935 as a grocery.  At that time, it was owned by G.F. Ray.  The store sold flour and feed in addition to general merchandise.  Simple in its massing, the store is rectangular in shape and is covered by a gable roof.  Attached to the front of the main rectangular mass of the building is an entrance canopy.  The gambrel roof of the entrance canopy is supported by two log columns.  The building sits on a concrete foundation.  The land around the building slopes to the north and west.  The foundation is not visible at the southeast corner of the building, but is visible at the three other building corners.  The entire building is clad in clapboard siding and the roofing material is standing seam metal.  The building also features double-hung, sash windows.  There are two windows on the north elevation, two on the west, and two on the east.  There are no windows in the south elevation.  The north windows are glazed with four-over-four lights, while the others are glazed with six-over-six lights. The building is heated by an interior, brick chimney located in the middle of the east side of the main gable roof.  There is only one entry to the building and it is located on the north facade.  It is raised above the level of the entrance canopy and is accessible by a concrete step followed by a step to a wood threshold.  Two windows covered with shutters flank the entry door.  The shutters feature an awning type mechanism that allows the shutters to swing up.",
+   "HABS VA-1381",
+   "1935 Initial Construction"
+  ],
+  "dates": "Documentation compiled after 1933",
+  "inArea": false,
+  "sheetUrls": [
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1900/va1941/sheet/00001r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1900/va1941/sheet/00002r.jpg"
+  ]
  },
  {
-  "id": "va1945"
+  "id": "va1945",
+  "title": "Tudor Grove, Garden Shed, Old Lynchburg Road (Route 631), Charlottesville, Independent City, VA",
+  "survey": "HABS VA-1384-A",
+  "brief": "Measured Drawing(s): 1, Data Page(s): 15",
+  "sheets": 1,
+  "photos": 0,
+  "pdf": "https://cdn.loc.gov/master/pnp/habshaer/va/va1900/va1945/data/va1945data.pdf",
+  "notes": [
+   "This documentation was completed for a class at the University of Virginia & subsequently donated to the HABS collection.",
+   "Tudor Grove plantation is located approximately two miles south of Charlottesville, on Old Lynchburg Road.  The property is dominated by a large brick plantation house, a central passage structure with two primary rooms on either side of a hallway on each floor.  This handsome Georgian house is sturdy and well-built, and its plan, construction technology, and interior moldings date it to the early years of the nineteenth century.  Additions have been subsequently added to the rear of the house, and in recent decades, a four-columned, double-storied, pedimented portico has been implemented by the present owner, Ms. Camille Price, who has resided at Tudor Grove for three years.  Due to her vigilance, several of the plantation's outbuildings have been preserved.  The garden shed is located approximately 75 yards south of the main house.",
+   "HABS VA-1384-A",
+   "ca. 1900 Initial Construction"
+  ],
+  "dates": "Documentation compiled after 1933",
+  "inArea": false,
+  "sheetUrls": [
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va1900/va1945/sheet/00001r.jpg"
+  ]
  },
  {
-  "id": "va1983"
+  "id": "va1983",
+  "title": "Blue Ridge Sanatorium, East side of State Route 20, .25 mile south of I-64, Charlottesville, Independent City, VA",
+  "survey": "HABS VA-1408",
+  "brief": "Photo(s): 13, Color Transparencies: 1, Photo Caption Page(s): 1",
+  "sheets": 0,
+  "photos": 13,
+  "pdf": "https://cdn.loc.gov/master/pnp/habshaer/va/va1900/va1983/data/va1983data.pdf",
+  "notes": [
+   "The Blue Ridge Sanatorium began life in 1902 when a group of Charlottesville area physicians lead by Dr. D.M. Trice purchased 106 acres of land in the Blue Ridge foothills including farm structures, a spring, and the Lyman Mansion from Mrs. J.E. Lyman. The company soon acquired a charter from the state allowing them to hold voluntary and legally committed patients for treatment of nervous and mental disorders plus drug and alcohol problems. Boasting steam heat, gas lighting, and indoor plumbing the Moore's Creek Sanitarium had a twenty-three patient capacity. Men were housed on the second floor, and women on the first. Typical of contemporary sanitariums the patients were engaged in outdoor activities on the former farm or in crafts indoors.\nTrice's company dissolved in 1914 and the property lay unused until 1919. In that year the Commonwealth of Virginia was looking for another tuberculosis sanatorium site to complement the original Catawba Sanatorium (for whites) and the Piedmont Sanatorium (for blacks). Several factors made the former Moore's Creek site attractive to the Commonwealth. Not only was the University of Virginia Medical School located nearby, but paved road access, mountain scenery plus money and water connections offered by the city made it a hard location to pass up. The Lyman Mansion became the Administration (Davis) Building, central facility of the sanatorium. Even as the facility expanded it maintained the connection to the land begun by Moore's Creek. The Sanatorium largely subsisted on the produce it raised and a surplus of milk produced by the dairy farm on the property was sold in the city.\n\nThe first addition to the property were the three pavilions, designed to the then modern concept of providing as much fresh air as possible to help cure patients. (www.asylumprojects.org)\n\nThe facility closed in 1996.",
+   "N1210",
+   "HABS VA-1408"
+  ],
+  "dates": "Documentation compiled after 1933",
+  "inArea": false,
+  "sheetUrls": []
  },
  {
-  "id": "va2269"
+  "id": "va2269",
+  "title": "Jefferson's Academical Village, Bounded by University Avenue on the north, Jefferson Park Avenue on the south, Hospital Drive on the east, and McCormick Road on the west, Charlottesville, Charlottesville (Independent City), VA",
+  "survey": "HALS VA-63",
+  "brief": "Measured Drawing(s): 20, Data Page(s): 463",
+  "sheets": 20,
+  "photos": 0,
+  "pdf": "https://cdn.loc.gov/master/pnp/habshaer/va/va2200/va2269/data/va2269data.pdf",
+  "notes": [
+   "The layout of the neo-classical Academical Village composed of landscape and buildings reflects Jefferson's study of classical works, contemporary European examples of architecture and design and concepts of an ideal educational setting. The historical significance of the University of Virginia is recognized by incorporation on national registers. The campus was listed in the US National Register of Historic Places in 1965 and designated a National Historic Landmark (NHL) Historic District in November 1971.\n\nThe period of historical significance for the landscape of the Academical Village begins with the 1817 initial development of the campus, through 199 years. The core historic campus continues to serve as an educational vessel.\n\nEvolving since its founding, the Academical Village is a functioning component of the active University. Notably, the existing landscape of the Academical Village demonstrates a high degree of continuity from its early nineteenth-century beginnings. In particular, the original framework of the central Lawn, gardens, alleys, streets and walls, remains legible, providing a sense of history and distinctive character to the campus. The overall retention of this historic designed landscape is remarkable, despite considerable additions and alterations to its character and features over nearly two centuries.\n\nThe historic campus of the Academical Village was designed with the clear purpose of providing a classically inspired and innovatively functional setting for higher education. This purpose and the landscape that serves it have endured and evolved from the early nineteenth century to today and will continue to evolve as a living University landscape.\n\nThe Academical Village is listed nationally as having historic significance relevant to all four recognized criteria. The landscape has served as witness and location for many important events in United States history and thereby association with both events and lives of persons of note. First, the Academical Village is associated with the promotion and development of a novel form of university design in which students and faculty dwell in a campus where the landscape and architecture were designed as educational components. Second, the landscape is associated with the lives of significant people including founder and former President Thomas Jefferson, national literary giants like Edger Allen Poe, as well as many notable landscape architects, architects, and engineers. Third, the landscape represents the iconic work of a recognized master designer, Thomas Jefferson, in the American vernacular interpretation of European neo-classical style. Fourth, the long history of the Academical Village renders the campus likely to yield archaeological data from numerous historic eras embedded in landscape strata. Overall the cultural landscape of Academical Village supports each criterion.",
+   "N155",
+   "HALS VA-63",
+   "1817 Initial Construction",
+   "1817-2017 Subsequent Work",
+   "70000865"
+  ],
+  "dates": "Documentation compiled after 2000",
+  "inArea": false,
+  "sheetUrls": [
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va2200/va2269/sheet/00001r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va2200/va2269/sheet/00002r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va2200/va2269/sheet/00003r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va2200/va2269/sheet/00004r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va2200/va2269/sheet/00005r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va2200/va2269/sheet/00006r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va2200/va2269/sheet/00007r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va2200/va2269/sheet/00008r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va2200/va2269/sheet/00009r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va2200/va2269/sheet/00010r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va2200/va2269/sheet/00011r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va2200/va2269/sheet/00012r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va2200/va2269/sheet/00013r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va2200/va2269/sheet/00014r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va2200/va2269/sheet/00015r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va2200/va2269/sheet/00016r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va2200/va2269/sheet/00017r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va2200/va2269/sheet/00018r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va2200/va2269/sheet/00019r.jpg",
+   "https://tile.loc.gov/storage-services/service/pnp/habshaer/va/va2200/va2269/sheet/00020r.jpg"
+  ]
  }
 ]

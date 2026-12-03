@@ -62,7 +62,7 @@ export function areaTest(area) {
   return (x, z) => area.boundary.some((rings) => rings.reduce((a, r) => (pointInRing(x, z, r) ? !a : a), false));
 }
 
-export function buildWorld(data, scene, terrain, area = null) {
+export function buildWorld(data, scene, terrain, area = null, groundMap = null) {
   const rand = mulberry32(1819); // founded 1819
 
   // ---- buildings ----
@@ -93,7 +93,7 @@ export function buildWorld(data, scene, terrain, area = null) {
   // wings around the east and west garden courts); the OSM outline is the fallback
   const wings = terrace ? (data.ground?.roofs || []).map((f) => f[0])
     .filter((r) => Math.abs(ringArea(r)) > 300 && pointInRing(...centroidOf(r), terrace.p)) : [];
-  buildRotunda(bucket, terrain, colliders, wings.length ? wings : terrace?.p, { outline: terrace?.p });
+  buildRotunda(bucket, terrain, colliders, wings.length ? wings : terrace?.p, { outline: terrace?.p, groundMap });
   // the east court's fountain (and any other small structure inside the terrace)
   if (terrace) for (const f of data.ground?.structures || []) {
     const r = f[0];
@@ -175,7 +175,10 @@ export function buildWorld(data, scene, terrain, area = null) {
   for (let i = 0; i < data.trees.length; i += 2) {
     const x = data.trees[i], z = data.trees[i + 1];
     if (cgrid.has(`${Math.floor(x / 8)},${Math.floor(z / 8)}`) || inBuilding(x, z, 1.5)) continue;
-    treePts.push(x, z, 3 + rand() * 2, 0);
+    // Rotunda garden courts: since 2016, small pruned ornamentals only (HSR 2022: hawthorns
+    // at the west court's corners, multi-stem serviceberries in the east), not shade trees
+    const court = terrace && pointInRing(x, z, terrace.p);
+    treePts.push(x, z, court ? 1.7 + rand() * 0.3 : 3 + rand() * 2, 0);
   }
   const trees = buildTrees(scene, treePts, terrain);
   drawables += trees.calls;
